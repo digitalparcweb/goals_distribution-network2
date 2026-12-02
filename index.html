@@ -37593,7 +37593,7 @@ if (typeof document !== 'undefined' && document.head && document.createElement) 
    4) "What to do today" first screen, with the full dashboard one click away
    Nothing is removed or renamed: every page is still reachable.
    ═══════════════════════════════════════════════════════════════════════════ */
-var BF_V2 = { entry: false, intro: {} };
+var BF_V2 = { entry: false, intro: {}, seen: false };
 try { BF_V2.entry = (location.hash || '').length > 1 || /[?&]bf[a-z]+=/.test(location.search || ''); } catch (e) {}
 if (_bfv.f.dFull == null) _bfv.f.dFull = '0';
 var BF_GROUPS = {
@@ -37648,7 +37648,7 @@ function bfHidePicker() { var p = bfEl('bf-picker'); if (p) p.style.display = 'n
 function bfPickView(t) {
   bfHidePicker(); _bfv.f.dFull = '0'; _bfv.f.navMore = '0';
   bfSetTier(t);
-  if (!BF_V2.intro[t]) { BF_V2.intro[t] = 1; bfShowIntro(t); }
+  if (!BF_V2.intro[t] && !bfIntroSeen()) { BF_V2.intro[t] = 1; bfShowIntro(t); }
 }
 /* ── short welcome ── */
 function bfFirst(s) { return String(s || '').split(' ')[0]; }
@@ -37675,7 +37675,9 @@ function bfShowIntro(t) {
     '<div class="bfin-ft"><button class="gt-pbtn" onclick="bfIntroClose()">Got it</button></div></div>';
   m.style.display = 'flex';
 }
-function bfIntroClose() { var m = bfEl('bf-intro'); if (m) m.style.display = 'none'; }
+function bfIntroSeen() { if (BF_V2.seen) return true; try { return localStorage.getItem('bf2_intro_seen') === '1'; } catch (e) { return false; } }
+function bfIntroMark() { BF_V2.seen = true; try { localStorage.setItem('bf2_intro_seen', '1'); } catch (e) {} }
+function bfIntroClose() { var m = bfEl('bf-intro'); if (m) m.style.display = 'none'; bfIntroMark(); }
 /* ── the switcher panel: replace the three-way toggle with Switch view; add Show welcome tips ── */
 (function() {
   var r0 = bfRenderSwitch;
@@ -37716,14 +37718,27 @@ function bfTodayCard(t) {
   var act = t === 'agent' ? '<button class="bfx-btn pri" ' + bfOc('bfGo', 'desk') + '>Start a quote</button>' : '';
   return '<div class="bfx-card bft-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><h3>What to do today</h3><div class="bft-sub">Most important first. Everything else is one click away.</div></div>' + act + '</div>' + body + '</div>';
 }
+/* put a control at the top-right of a page header (beside any button already there) */
+function bfHeadAddRight(head, ctl) {
+  var MK = '<!--bf-head-end-->', i = head.indexOf(MK), o = head.indexOf('<div class="bfx-head">'); if (i < 0 || o < 0) return head;
+  var re = /<div\b|<\/div>/g, d = 0, kids = [], x; re.lastIndex = o;
+  while ((x = re.exec(head)) && x.index < i) {
+    if (x[0] === '</div>') { d--; if (d === 1) kids[kids.length - 1].end = x.index; if (d === 0) break; }
+    else { d++; if (d === 2) kids.push({ start: x.index, end: -1 }); }
+  }
+  var close = head.lastIndexOf('</div>', i);
+  if (kids.length >= 2 && kids[kids.length - 1].end > 0) { var k = kids[kids.length - 1], gt = head.indexOf('>', k.start) + 1; return head.slice(0, gt) + ctl + head.slice(gt); }
+  return head.slice(0, close) + '<div>' + ctl + '</div>' + head.slice(close);
+}
 function bfDashFull() { _bfv.f.dFull = _bfv.f.dFull === '1' ? '0' : '1'; bfRender(); }
 ['agent', 'agency', 'bws'].forEach(function(t) {
   var prev = BF_PAGES[t + ':dashboard']; if (!prev) return;
   BF_PAGES[t + ':dashboard'] = function() {
     var h = prev(), MK = '<!--bf-head-end-->', i = h.indexOf(MK); if (i < 0) return h;
     var head = h.slice(0, i + MK.length), rest = h.slice(i + MK.length), full = _bfv.f.dFull === '1';
-    var bar = '<div class="bft-toggle"><button class="bfx-btn" ' + bfOc('bfDashFull') + '>' + (full ? 'Hide the full dashboard' : 'Show the full dashboard') + '</button><span>' + (full ? '' : 'Numbers, production, team and pipeline.') + '</span></div>';
-    return head + bfTodayCard(t) + bar + (full ? rest : '');
+    if (full) return bfHeadAddRight(head, '<span class="bft-hide"><button class="bfx-btn" ' + bfOc('bfDashFull') + '>Hide full dashboard</button></span>') + bfTodayCard(t) + rest;
+    var bar = '<div class="bft-toggle"><button class="bfx-btn" ' + bfOc('bfDashFull') + '>Show the full dashboard</button><span>Numbers, production, team and pipeline.</span></div>';
+    return head + bfTodayCard(t) + bar;
   };
 });
 (function() { var s0 = bfSetTier; bfSetTier = function(t) { _bfv.f.dFull = '0'; return s0.apply(this, arguments); }; })();
@@ -37756,8 +37771,19 @@ function bfDashFull() { _bfv.f.dFull = _bfv.f.dFull === '1' ? '0' : '1'; bfRende
     '.bft-sub{font-size:12.5px;color:var(--g500);margin:3px 0 10px}.bft-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--g100)}' +
     '.bft-n{flex:none;width:26px;height:26px;border-radius:50%;color:#fff;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center}' +
     '.bft-t{flex:1;min-width:0}.bft-t>b{display:block;font-size:14px;color:var(--dark)}.bft-t>span{display:block;font-size:12.5px;color:var(--g500);margin-top:2px}' +
-    '.bft-toggle{display:flex;align-items:center;gap:12px;margin:2px 0 18px}.bft-toggle span{font-size:12.5px;color:var(--g500)}';
+    '.bft-toggle{display:flex;align-items:center;gap:12px;margin:2px 0 18px}.bfx-head>div:last-child:has(.bft-hide){display:flex;gap:10px;align-items:center}.bft-toggle span{font-size:12.5px;color:var(--g500)}';
   document.head.appendChild(st);
+})();
+/* Create custom trigger lives at the top of the Rules page (Triggers tab, Brookfield only) */
+(function() {
+  var p = BF_PAGES['bws:rules']; if (!p) return;
+  BF_PAGES['bws:rules'] = function() {
+    var h = p(); if ((_bfv.f.rlTab || 'triggers') !== 'triggers') return h;
+    var btn = '<button class="bfx-btn pri" onclick="bfCusAsk(\'\')">Create custom trigger</button>', i = h.indexOf('<!--bf-head-end-->');
+    if (h.indexOf(btn) < 0 || i < 0) return h;
+    h = h.replace(btn, ''); i += 18;
+    return bfHeadAddRight(h.slice(0, i), btn) + h.slice(i);
+  };
 })();
 function bfV2Boot() { if (!BF_V2.entry) bfShowPicker(); }
 
