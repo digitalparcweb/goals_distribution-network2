@@ -37755,7 +37755,7 @@ function bfDashFull() { _bfv.f.dFull = _bfv.f.dFull === '1' ? '0' : '1'; bfRende
     '.bfin-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center}.bfin-ft{display:flex;justify-content:flex-end;margin-top:16px}' +
     '.bft-sub{font-size:12.5px;color:var(--g500);margin:3px 0 10px}.bft-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--g100)}' +
     '.bft-n{flex:none;width:26px;height:26px;border-radius:50%;color:#fff;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center}' +
-    '.bft-t{flex:1;min-width:0}.bft-t b{display:block;font-size:14px;color:var(--dark)}.bft-t span{display:block;font-size:12.5px;color:var(--g500);margin-top:2px}' +
+    '.bft-t{flex:1;min-width:0}.bft-t>b{display:block;font-size:14px;color:var(--dark)}.bft-t>span{display:block;font-size:12.5px;color:var(--g500);margin-top:2px}' +
     '.bft-toggle{display:flex;align-items:center;gap:12px;margin:2px 0 18px}.bft-toggle span{font-size:12.5px;color:var(--g500)}';
   document.head.appendChild(st);
 })();
@@ -37774,10 +37774,17 @@ function bfDropFilters(html) {
     return '<div class="bfo-f"><span>' + lab + '</span><select class="bfo-sel" aria-label="' + lab + '" onchange="bfSetF(\'' + key + '\',this.value)">' + opts.join('') + '</select></div>';
   });
 }
+/* the Activity filter sits next to Signal, in the same row */
+function bfMoveActivity(h) {
+  var re = /<div class="bfo-bar" style="margin:0 0 10px">(<div class="bfo-f"><span>Activity<\/span>[\s\S]*?<\/select><\/div>)<\/div>/, sig = /(<div class="bfo-f"><span>Signal<\/span><select[\s\S]*?<\/select><\/div>)/;
+  var m = re.exec(h); if (!m || !sig.test(h)) return h;
+  var act = m[1]; h = h.replace(re, '');
+  return h.replace(sig, function(x) { return x + act; });
+}
 ['agent', 'agency', 'bws'].forEach(function(t) {
   ['opps', 'inbox'].forEach(function(pg) {
     var p = BF_PAGES[t + ':' + pg]; if (!p) return;
-    BF_PAGES[t + ':' + pg] = function() { return bfDropFilters(p()); };
+    BF_PAGES[t + ':' + pg] = function() { return bfMoveActivity(bfDropFilters(p())); };
   });
 });
 /* ── opening Quick add closes the calendar and notifications; opening them closes Quick add ── */
