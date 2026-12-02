@@ -1,1 +1,59 @@
+# Publishes index.html to GitHub Pages behind a password.
+# Your normal file stays readable in the repo. Only the published copy is encrypted.
+name: Deploy password-protected site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Encrypt index.html
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          if [ -z "$SITE_PASSWORD" ]; then echo "SITE_PASSWORD secret is missing"; exit 1; fi
+          npx -y staticrypt@3 index.html \
+            --password "$SITE_PASSWORD" \
+            --salt 1a45ad2da23c5a7bab2ce005f194da19 \
+            --directory dist \
+            --template password_page.html \
+            --template-error "Incorrect password. Please try again." \
+            --template-remember "Remember me on this device" \
+            --template-toggle-show "Show password" \
+            --template-toggle-hide "Hide password"
+          test -s dist/index.html
+          if [ -f CNAME ]; then cp CNAME dist/CNAME; fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
 
