@@ -32809,11 +32809,11 @@ function bfOpenClient(cid, tab) {
   var c = BF.byId[cid]; if (!c) return;
   var t = tab ? bfTabNorm(tab) : 'overview'; if (!bfCanSeeClient(c)) t = 'annuity';
   _bfv.rec.id = cid; _bfv.rec.tab = t; _bfv.rec.side = 'household'; _bfv.rec.open = _bfv.rec.open || { custom: true, opp: true };
-  if (!_bfv.rec.dd) _bfv.rec.dd = { hh: true, pc: true, fp: false };
+  if (!_bfv.rec.dd) _bfv.rec.dd = { hh: false, pc: false, fp: false };
   bfRenderRecord(); var r = bfEl('bf-record'); if (r) { r.style.display = 'block'; r.scrollTop = 0; }
 }
 function bfRecTab(t) { _bfv.rec.tab = bfTabNorm(t); bfRenderRecord(); }
-function bfDdSet(k, open) { if (!_bfv.rec.dd) _bfv.rec.dd = { hh: true, pc: true, fp: false }; _bfv.rec.dd[k] = !!open; }
+function bfDdSet(k, open) { if (!_bfv.rec.dd) _bfv.rec.dd = { hh: false, pc: false, fp: false }; _bfv.rec.dd[k] = !!open; }
 
 /* ── profile data: lazily filled, stable per household. null means "not asked yet" ── */
 function bfG(c) {
@@ -32860,7 +32860,7 @@ function bfPermRow(c) {
 
 /* ── left column ── */
 function bfDd(k, title, body, sub) {
-  var d = _bfv.rec.dd || (_bfv.rec.dd = { hh: true, pc: true, fp: false });
+  var d = _bfv.rec.dd || (_bfv.rec.dd = { hh: false, pc: false, fp: false });
   return '<details class="bfdd"' + (d[k] ? ' open' : '') + ' ontoggle="bfDdSet(\'' + k + '\',this.open)"><summary><span>' + title + '</span>' + (sub ? '<i>' + sub + '</i>' : '') + '</summary><div class="bfdd-b">' + body + '</div></details>';
 }
 function bfRecLeftHtml(c, canSee, sc) {
@@ -34205,7 +34205,7 @@ function bfMemDropdown(c) {
     var j = h.lastIndexOf('<details', i); if (j < 0) return h;
     return h.slice(0, j) + bfMemDropdown(c) + h.slice(j);
   };
-  var d0 = bfDdSet; bfDdSet = function(k, v) { var d = _bfv.rec.dd || (_bfv.rec.dd = { hh: true, pc: true, fp: false }); d[k] = v; };
+  var d0 = bfDdSet; bfDdSet = function(k, v) { var d = _bfv.rec.dd || (_bfv.rec.dd = { hh: false, pc: false, fp: false }); d[k] = v; };
 })();
 function bfMemAsk(cid) {
   var c = BF.byId[cid], mem = bfMembers(c), has = mem.length > 1;
@@ -37711,9 +37711,9 @@ function bfTodayItems(t) {
   return out.slice(0, 4);
 }
 function bfTodayCard(t) {
-  var items = bfTodayItems(t), col = { r: '#dc2626', a: '#d97706', b: '#2f5fd0' };
+  var items = bfTodayItems(t), col = { r: '#b91c1c', a: '#b45309', b: '#4a4336' };
   var body = items.map(function(x, i) {
-    return '<div class="bft-row"><span class="bft-n" style="background:' + (col[x[0]] || '#2f5fd0') + '">' + (i + 1) + '</span><div class="bft-t"><b>' + bfEsc(x[1]) + '</b><span>' + bfEsc(x[2]) + '</span></div><button class="bfx-btn" ' + bfOc.apply(null, x[4]) + '>' + x[3] + '</button></div>';
+    return '<div class="bft-row"><span class="bft-n" style="background:' + (col[x[0]] || '#4a4336') + '">' + (i + 1) + '</span><div class="bft-t"><b>' + bfEsc(x[1]) + '</b><span>' + bfEsc(x[2]) + '</span></div><button class="bfx-btn" ' + bfOc.apply(null, x[4]) + '>' + x[3] + '</button></div>';
   }).join('') || '<div class="bfx-note">You are all caught up. Nothing needs attention right now.</div>';
   var act = t === 'agent' ? '<button class="bfx-btn pri" ' + bfOc('bfGo', 'desk') + '>Start a quote</button>' : '';
   return '<div class="bfx-card bft-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><h3>What to do today</h3><div class="bft-sub">Most important first. Everything else is one click away.</div></div>' + act + '</div>' + body + '</div>';
@@ -37785,7 +37785,101 @@ function bfDashFull() { _bfv.f.dFull = _bfv.f.dFull === '1' ? '0' : '1'; bfRende
     return bfHeadAddRight(h.slice(0, i), btn) + h.slice(i);
   };
 })();
-function bfV2Boot() { if (!BF_V2.entry) bfShowPicker(); }
+/* ═══ Brookfield 2.0: easier on the eyes ═══
+   Type: nothing below 12px, most text one step larger. Color: gray and green text that meets contrast guidelines,
+   hue kept for status only. Boxes: flatter inside cards. Spacing: one 8px-based scale. */
+(function() {
+  if (!document.createElement || !document.head) return;
+  var st = document.createElement('style'); st.id = 'bf-v2-vis';
+  st.textContent =
+    /* colors */
+    'body.bf-theme:not(.dark-mode){--g400:#6f6755;--g500:#5c5546;--g600:#4a4336;--g700:#3a3328;--teal:#157a5b;--teal2:#0f6a50}' +
+    '[style*="color:#a16207"]{color:#92400e!important}[style*="color:#dc2626"]{color:#b91c1c!important}[style*="color:#d97706"]{color:#b45309!important}[style*="background:#1d9e75"],[style*="background: #1d9e75"]{background:#157a5b!important}.bfag-mark{background-image:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3))}' +
+    '.bfx-chip.cd,.bfx-chip.ret,.bfx-chip.sur,.bfx-chip.csh,.bfx-chip.age,.bfx-chip.ren,.bfx-chip.cus{background:var(--g100);border-color:var(--g200);color:var(--g700)}' +
+    '.bfx-st.new,.bfx-st.reviewed{background:var(--g100);color:var(--g700)}.bfx-st.submitted{background:rgba(21,122,91,.12);color:var(--teal2)}.bfx-st.risk{background:rgba(185,28,28,.09);color:#b91c1c}' +
+    '.bfb-tier{background:var(--g100);color:var(--g600)}.bfb-tier.tA{background:var(--dark);color:#fff}.bfb-tier.tB{background:#ece6d6;color:var(--g700)}' +
+    /* boxes */
+    'body.bf-theme .bfx-card .bfx-card{border:0;border-top:1px solid var(--g200);border-radius:0;box-shadow:none;background:transparent;padding:16px 0 0;margin:16px 0 0}' +
+    'body.bf-theme .bfx-note{background:transparent;border:0;border-left:3px solid var(--g200);border-radius:0;padding:2px 0 2px 14px}' +
+    'body.bf-theme .bfr-trig{border:0;border-top:1px solid var(--g200);border-radius:0;background:transparent;padding:16px 0;margin:0}body.bf-theme .bfr-trig:first-child{border-top:0}' +
+    /* spacing: 8px scale */
+    'body.bf-theme .bfx-head{margin-bottom:24px}body.bf-theme .bfx-kpis{gap:16px;margin-bottom:16px}body.bf-theme .bfx-row{gap:16px;margin-bottom:16px}' +
+    'body.bf-theme .bfx-card{padding:24px;margin-bottom:16px}body.bf-theme .bfx-card h3{margin:0 0 16px}body.bf-theme .bfx-tbl th,body.bf-theme .bfx-tbl td{padding:12px}';
+  document.head.appendChild(st);
+})();
+function bfScalePx(px) { if (px >= 15) return null; if (px <= 11) return 12; return Math.round((px + 1) * 2) / 2; }
+function bfV2Scale() {
+  try {
+    if (!document.styleSheets || !document.getElementById || document.getElementById('bf-v2-type')) return;
+    var skip = /topbar|\btb-|badge|bfnav-b|bf-cnt|\bav\b|avatar|bfav|bfs-av|sb-logo|kbd|\.bfq|bfx-bdg/i;
+    function walk(rules) {
+      var out = '';
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (r.type === 1 && r.style && r.selectorText && (r.style.backgroundColor === 'rgb(29, 158, 117)')) out += ':root ' + r.selectorText.split(',').map(function(s){ return s.trim(); }).join(',:root ') + '{background-color:#157a5b!important}' + (r.style.borderColor === 'rgb(29, 158, 117)' ? ':root ' + r.selectorText.split(',').map(function(s){ return s.trim(); }).join(',:root ') + '{border-color:#157a5b!important}' : '');
+        if (r.type === 1 && r.style && r.style.fontSize && /px$/.test(r.style.fontSize)) {
+          var px = parseFloat(r.style.fontSize), n = bfScalePx(px);
+          if (n && n !== px && r.selectorText && !skip.test(r.selectorText)) out += ':root ' + r.selectorText.split(',').map(function(s){ return s.trim(); }).join(',:root ') + '{font-size:' + n + 'px!important}';
+        } else if ((r.type === 4 || r.type === 12) && r.cssRules) {
+          var inner = walk(r.cssRules); if (inner) out += (r.type === 4 ? '@media ' + r.conditionText : '@supports ' + r.conditionText) + '{' + inner + '}';
+        }
+      }
+      return out;
+    }
+    var css = '', i;
+    for (i = 0; i < document.styleSheets.length; i++) { try { css += walk(document.styleSheets[i].cssRules); } catch (e) {} }
+    [9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14].forEach(function(px) {
+      var n = bfScalePx(px);
+      css += 'body.bf-theme [style*="font-size:' + px + 'px"],body.bf-theme [style*="font-size: ' + px + 'px"]{font-size:' + n + 'px!important}';
+    });
+    var el = document.createElement('style'); el.id = 'bf-v2-type'; el.textContent = css; document.head.appendChild(el);
+  } catch (e) {}
+}
+bfTierBadge = function(sc) {
+  if (!sc || sc.tier === '-') return '<span class="bfx-mask">No signal</span>';
+  var st = sc.tier === 'A' ? 'background:var(--dark);color:#fff' : (sc.tier === 'B' ? 'background:#ece6d6;color:var(--g700)' : 'background:var(--g100);color:var(--g600)');
+  return '<span style="display:inline-flex;align-items:center;gap:6px;' + st + ';border-radius:8px;padding:3px 9px;font-size:11.5px;font-weight:700">' + BF_TIER_NAME[sc.tier] + '<span style="font-family:var(--mono);font-weight:500;font-size:11px">' + sc.score + '</span></span>';
+};
+/* ═══ Brookfield 2.0: household record, left column organized (every field kept) ═══
+   Contact details sit in one always-visible card; the longer detail lists are collapsed sections with a one-line summary. */
+function bfContactCard(c) {
+  var mem = bfMembers(c), p = mem[0], s2 = mem[1], cm = bfContact(c), edit = _bfv.tier === 'agent';
+  var h = bfLsec('Contact') + '<div class="bfc"><div class="bfc-n"><b>' + bfEsc(p.name) + '</b><i>' + bfEsc(p.role) + ' &middot; prefers ' + bfEsc(String(cm.pref).toLowerCase()) + '</i></div>' +
+    bfLk('Email', bfEsc(p.email)) + bfLk('Phone', bfEsc(p.phone)) + bfLk('Mailing address', bfEsc(bfAddress(c))) +
+    '<div class="bfdd-note"><span>Communication permissions</span><div class="bfdd-perms">' + bfPermRow(c) + '</div></div>' +
+    (s2 ? '<div class="bfdd-sub"><b>' + bfEsc(s2.name) + '</b><i>' + s2.role + ' &middot; secondary contact</i><div>' + bfEsc(s2.email) + '</div><div>' + bfEsc(s2.phone) + '</div></div>' : '') +
+    (edit ? '<div style="margin-top:10px"><button class="bfx-btn" ' + bfOc('bfContactAsk', c.id) + '>Edit contact preferences</button></div>' : '') + '</div>';
+  return h;
+}
+(function() {
+  var o = bfRecLeftHtml;
+  bfRecLeftHtml = function(c, canSee, sc) {
+    var h = o.apply(this, arguments); if (!canSee) return h;
+    var blocks = {}, re = /<details class="bfdd"[^>]*bfDdSet\('(\w+)'[\s\S]*?<\/details>/g, m;
+    while ((m = re.exec(h))) blocks[m[1]] = m[0];
+    var first = h.indexOf('<details'), last = h.lastIndexOf('</details>');
+    if (!blocks.hh || !blocks.pc || first < 0 || last < 0) return h;
+    last += 10;
+    var who = h.slice(0, first), tail = h.slice(last), cut = tail.indexOf('<div class="bfh-sec">Intake</div>');
+    var tagsPart = cut < 0 ? tail : tail.slice(0, cut), rest = cut < 0 ? '' : tail.slice(cut);
+    var mem = bfMembers(c), g = bfG(c), edit = _bfv.tier === 'agent', mask = '<span class="bfx-mask">Not recorded</span>';
+    var notes = bfNoteList(c), pin = notes[0];
+    var hh = bfLk('Household', bfEsc(c.last) + ' household') + bfLk('Status', edit ? bfHhStatusSel(c) : bfHhStatus(c)) + bfLk('Client since', c.since) + bfLk('Members', mem.length) + bfLk('Last updated', c.profileUpdated === 0 ? 'Today' : c.profileUpdated + ' days ago') +
+      '<div class="bfdd-note"><span>Household notes</span>' + (pin ? bfEsc(pin.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 130)) + '...' : 'None') + '</div>';
+    var pc = bfLk('Preferred name', bfEsc(bfPrefName(c))) + bfLk('Date of birth', c.dob ? bfDate(c.dob) : mask) + bfLk('State of residence', c.state ? bfEsc(c.state) : mask) + bfLk('Marital status', c.marital ? bfEsc(c.marital) : mask) + bfLk('Dependents', c.dependents != null ? c.dependents : mask) + bfLk('Client status', bfHhStatus(c));
+    var hhSub = bfHhStatus(c) + (c.since ? ' &middot; since ' + c.since : ''), pcSub = [c.state, c.marital].filter(Boolean).map(bfEsc).join(' &middot; ');
+    return who + bfContactCard(c) + tagsPart + bfDd('hh', 'Household details', hh, hhSub) + (blocks.mem || '') + bfDd('pc', 'Primary contact details', pc, pcSub) + (blocks.fp || '') + rest;
+  };
+})();
+(function() {
+  if (!document.createElement || !document.head) return;
+  var st = document.createElement('style'); st.id = 'bf-v2-rec';
+  st.textContent = '.bfc{padding:2px 0 6px}.bfc-n{padding:2px 0 8px}.bfc-n b{display:block;font-size:15px;font-weight:600;color:var(--dark)}.bfc-n i{display:block;font-style:normal;font-size:12px;color:var(--g500);margin-top:2px}' +
+    '.bfdd-perm.y{background:var(--g100);color:var(--g700)}.bfdd-perm.n{background:rgba(185,28,28,.09);color:#b91c1c}' +
+    '.bfdd summary{display:grid;grid-template-columns:1fr 14px;align-items:center;column-gap:8px;row-gap:2px}.bfdd summary span{grid-column:1}.bfdd summary i{grid-column:1;grid-row:2;margin:0;font-size:12px}.bfdd summary::after{grid-column:2;grid-row:1/span 2;margin-left:0;justify-self:center}';
+  document.head.appendChild(st);
+})();
+function bfV2Boot() { bfV2Scale(); if (!BF_V2.entry) bfShowPicker(); }
 
 /* ── Brookfield 2.0: labelled filter rows become dropdowns (Board/List toggle stays as it is) ── */
 function bfDropFilters(html) {
