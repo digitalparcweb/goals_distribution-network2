@@ -37611,24 +37611,81 @@ function bfNavCounts() {
   } catch (e) {}
   return n;
 }
-bfRenderNav = function() {
-  var box = bfEl('bf-nav'); if (!box) return;
-  var t = _bfv.tier, items = {}, used = {}, cnt = bfNavCounts();
+var BF_NAVORD = {};
+try { BF_NAVORD = JSON.parse(localStorage.getItem('bf2_navord') || '{}') || {}; } catch (e) { BF_NAVORD = {}; }
+function bfNavSave() { try { localStorage.setItem('bf2_navord', JSON.stringify(BF_NAVORD)); } catch (e) {} }
+function bfNavLayout(t) {
+  var items = {}, used = {};
   BF_NAV[t].forEach(function(n){ items[n[0]] = n; });
   var groups = BF_GROUPS[t].map(function(g){ return [g[0], g[1].filter(function(id){ used[id] = 1; return items[id]; })]; });
   BF_NAV[t].forEach(function(n){ if (!used[n[0]]) groups[groups.length - 1][1].push(n[0]); });
+  var sv = BF_NAVORD[t] || {}, pinned = groups[0], rest = groups.slice(1), byName = {};
+  rest.forEach(function(g){ byName[g[0]] = g; });
+  var out = [pinned];
+  (sv.g || []).forEach(function(nm){ if (byName[nm]) { out.push(byName[nm]); delete byName[nm]; } });
+  rest.forEach(function(g){ if (byName[g[0]]) out.push(g); });
+  out.forEach(function(g, i) {
+    var order = i > 0 && sv.i && sv.i[g[0]];
+    if (!order) return;
+    var ids = [], left = g[1].slice();
+    order.forEach(function(id){ var k = left.indexOf(id); if (k > -1) { ids.push(id); left.splice(k, 1); } });
+    g[1] = ids.concat(left);
+  });
+  return { items: items, groups: out };
+}
+function bfNavStore(t, lay) {
+  var o = { g: [], i: {} };
+  lay.groups.slice(1).forEach(function(g){ o.g.push(g[0]); o.i[g[0]] = g[1].slice(); });
+  BF_NAVORD[t] = o; bfNavSave();
+}
+function bfNavEdit(on) { _bfv.f.navEdit = on ? '1' : '0'; BF_V2.editTier = _bfv.tier; bfRenderNav(); }
+function bfNavMoveGroup(name, d) {
+  var t = _bfv.tier, lay = bfNavLayout(t), g = lay.groups, k = -1;
+  g.forEach(function(x, i){ if (x[0] === name) k = i; });
+  if (k < 1 || k + d < 1 || k + d >= g.length) return;
+  var x = g[k]; g[k] = g[k + d]; g[k + d] = x;
+  bfNavStore(t, lay); bfRenderNav();
+}
+function bfNavMoveItem(name, id, d) {
+  var t = _bfv.tier, lay = bfNavLayout(t), g = null;
+  lay.groups.forEach(function(x, i){ if (i > 0 && x[0] === name) g = x; });
+  if (!g) return;
+  var k = g[1].indexOf(id);
+  if (k < 0 || k + d < 0 || k + d >= g[1].length) return;
+  var x = g[1][k]; g[1][k] = g[1][k + d]; g[1][k + d] = x;
+  bfNavStore(t, lay); bfRenderNav();
+}
+function bfNavReset() { delete BF_NAVORD[_bfv.tier]; bfNavSave(); bfRenderNav(); }
+function bfNavArrows(up, down, onUp, onDown) {
+  var ic = function(d){ return '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="' + d + '"/></svg>'; };
+  return '<span class="bf-mv"><button type="button" class="bf-mvb" aria-label="Move up"' + (up ? ' onclick="' + onUp + '"' : ' disabled') + '>' + ic('6 15 12 9 18 15') + '</button><button type="button" class="bf-mvb" aria-label="Move down"' + (down ? ' onclick="' + onDown + '"' : ' disabled') + '>' + ic('6 9 12 15 18 9') + '</button></span>';
+}
+bfRenderNav = function() {
+  var box = bfEl('bf-nav'); if (!box) return;
+  var t = _bfv.tier, cnt = bfNavCounts(), lay = bfNavLayout(t), items = lay.items, groups = lay.groups;
+  if (_bfv.f.navEdit === '1' && BF_V2.editTier !== t) _bfv.f.navEdit = '0';
+  var edit = _bfv.f.navEdit === '1';
   var html = '<button type="button" class="bf-switch" onclick="bfShowPicker()" title="Go back and choose another demo view"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg><span>Switch view</span><i>Demo</i></button>';
-  groups.forEach(function(g) {
-    var more = g[0] === 'More', has = g[1].indexOf(_bfv.page) > -1, open = !more || has || _bfv.f.navMore === '1';
-    html += '<div class="bf-grp">' + (more ? '<button type="button" class="bf-grp-h more" onclick="bfNavMore()"><span>More</span><b>' + (open ? '&minus;' : '+') + '</b></button>' : '<div class="bf-grp-h">' + g[0] + '</div>');
-    if (open) g[1].forEach(function(id) {
-      var n = items[id];
-      html += '<button class="sb-item bf-item' + (_bfv.page === id ? ' active' : '') + '" ' + bfOc('bfNavGo', id) + '><svg class="sb-icon-svg" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + BF_ICONS[n[2]] + '</svg><span class="sb-label">' + n[1] + '</span>' + (cnt[id] > 0 ? '<span class="bf-cnt">' + cnt[id] + '</span>' : '') + '</button>';
+  if (edit) html += '<div class="bf-editbar"><b>Editing menu</b><span>Use the arrows to reorder.</span><div><button type="button" class="bf-eb-done" onclick="bfNavEdit(false)">Done</button><button type="button" class="bf-eb-reset" onclick="bfNavReset()">Reset</button></div></div>';
+  groups.forEach(function(g, gi) {
+    var more = g[0] === 'More', has = g[1].indexOf(_bfv.page) > -1, open = edit || !more || has || _bfv.f.navMore === '1';
+    var head;
+    if (edit) head = '<div class="bf-grp-h edit"><span>' + g[0] + (gi === 0 ? ' <em>fixed</em>' : '') + '</span>' + (gi === 0 ? '' : bfNavArrows(gi > 1, gi < groups.length - 1, "bfNavMoveGroup('" + g[0] + "',-1)", "bfNavMoveGroup('" + g[0] + "',1)")) + '</div>';
+    else head = more ? '<button type="button" class="bf-grp-h more" onclick="bfNavMore()"><span>More</span><b>' + (open ? '&minus;' : '+') + '</b></button>' : '<div class="bf-grp-h">' + g[0] + '</div>';
+    html += '<div class="bf-grp">' + head;
+    if (open) g[1].forEach(function(id, ii) {
+      var n = items[id], ic = '<svg class="sb-icon-svg" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + BF_ICONS[n[2]] + '</svg><span class="sb-label">' + n[1] + '</span>';
+      if (edit) html += '<div class="sb-item bf-item edit">' + ic + (gi === 0 ? '' : bfNavArrows(ii > 0, ii < g[1].length - 1, "bfNavMoveItem('" + g[0] + "','" + id + "',-1)", "bfNavMoveItem('" + g[0] + "','" + id + "',1)")) + '</div>';
+      else html += '<button class="sb-item bf-item' + (_bfv.page === id ? ' active' : '') + '" ' + bfOc('bfNavGo', id) + '>' + ic + (cnt[id] > 0 ? '<span class="bf-cnt">' + cnt[id] + '</span>' : '') + '</button>';
     });
     html += '</div>';
   });
+  if (!edit) html += '<button type="button" class="bf-editlink" onclick="bfNavEdit(true)">Edit menu</button>';
   box.innerHTML = html;
 };
+var _bfNavCssTxt = '.bf-editlink{display:block;margin:14px 12px 4px;padding:6px 8px;background:none;border:0;color:#5c5546;font-size:12px;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.bf-editlink:hover{color:#0f6a50}.bf-editbar{margin:10px 8px 6px;padding:10px;border:1px solid #d8d2c2;border-radius:8px;background:#faf7ef;font-size:12px;color:#4a4336}.bf-editbar b{display:block;font-size:13px;color:#3a3328}.bf-editbar span{display:block;margin:2px 0 8px}.bf-editbar div{display:flex;gap:8px}.bf-editbar button{font-size:12px;padding:5px 12px;border-radius:6px;cursor:pointer;border:1px solid #d8d2c2;background:#fff;color:#3a3328}.bf-editbar .bf-eb-done{background:#157a5b;border-color:#157a5b;color:#fff}.bf-grp-h.edit{display:flex;align-items:center;justify-content:space-between}.bf-grp-h.edit em{font-style:normal;font-size:11px;color:#6f6755;margin-left:6px;text-transform:none;letter-spacing:0}.bf-item.edit{display:flex;align-items:center;cursor:default}.bf-item.edit .sb-label{flex:1}.bf-mv{display:inline-flex;gap:2px;margin-left:auto}.bf-mvb{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d8d2c2;border-radius:6px;background:#fff;color:#3a3328;cursor:pointer;padding:0}.bf-mvb:hover:not(:disabled){background:#eef6f2;border-color:#157a5b;color:#157a5b}.bf-mvb:disabled{opacity:.3;cursor:default}';
+try { var _bfNavCss = document.createElement('style'); _bfNavCss.id = 'bf-v2-navedit'; _bfNavCss.textContent = _bfNavCssTxt; document.head.appendChild(_bfNavCss); } catch (e) {}
+
 /* ── demo view picker ── */
 var BF_PICK = [
   ['agent', 'Agent', 'An annuity agent at a local agency', 'See what to do today, work your clients, then quote and apply.', 'dash'],
@@ -37716,7 +37773,7 @@ function bfTodayCard(t) {
     return '<div class="bft-row"><span class="bft-n" style="background:' + (col[x[0]] || '#4a4336') + '">' + (i + 1) + '</span><div class="bft-t"><b>' + bfEsc(x[1]) + '</b><span>' + bfEsc(x[2]) + '</span></div><button class="bfx-btn" ' + bfOc.apply(null, x[4]) + '>' + x[3] + '</button></div>';
   }).join('') || '<div class="bfx-note">You are all caught up. Nothing needs attention right now.</div>';
   var act = t === 'agent' ? '<button class="bfx-btn pri" ' + bfOc('bfGo', 'desk') + '>Start a quote</button>' : '';
-  return '<div class="bfx-card bft-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><h3>What to do today</h3><div class="bft-sub">Most important first. Everything else is one click away.</div></div>' + act + '</div>' + body + '</div>';
+  return '<div class="bfx-card bft-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><h3>What to do today</h3><div class="bft-sub">Most important first. Everything else is one click away.</div></div>' + act + '</div>' + body + '</div><!--bf-today-end-->';
 }
 /* put a control at the top-right of a page header (beside any button already there) */
 function bfHeadAddRight(head, ctl) {
@@ -37879,6 +37936,95 @@ function bfContactCard(c) {
     '.bfdd summary{display:grid;grid-template-columns:1fr 14px;align-items:center;column-gap:8px;row-gap:2px}.bfdd summary span{grid-column:1}.bfdd summary i{grid-column:1;grid-row:2;margin:0;font-size:12px}.bfdd summary::after{grid-column:2;grid-row:1/span 2;margin-left:0;justify-self:center}';
   document.head.appendChild(st);
 })();
+/* ── launchpad: Application tracker and Household tracker on the Agent dashboard ── */
+function bfTrkApps() {
+  var S = bfScope();
+  return S.cases.slice().sort(function(a, b){ return (b.opened || 0) - (a.opened || 0); }).slice(0, 6);
+}
+function bfTrkHh() {
+  var S = bfScope(), rk = { A: 0, B: 1, C: 2 };
+  return S.clients.slice().sort(function(a, b) {
+    var ra = a.score && rk[a.score.tier] != null ? rk[a.score.tier] : 3, rb = b.score && rk[b.score.tier] != null ? rk[b.score.tier] : 3;
+    return ra !== rb ? ra - rb : (a.profileUpdated || 0) - (b.profileUpdated || 0);
+  }).slice(0, 6);
+}
+function bfTrackers() {
+  var apps = bfTrkApps(), hh = bfTrkHh(), t = _bfv.tier;
+  var arows = apps.map(function(cs) {
+    var p = bfPolOf(cs), c = BF.byId[cs.client], v = p.value > 0 ? p.value : p.premium, st = bfCaseStalled(cs);
+    return '<div class="bftr-row" ' + bfOc('bfOpenClient', c.id, 'policies') + '><div class="bftr-n"><b>' + bfEsc(bfName(c)) + '</b><span>' + bfEsc(p.product) + '</span></div><div class="bftr-v">' + bfMoney(v) + '</div><div class="bftr-s"><span class="bfx-st ' + (st ? 'risk' : (cs.stage === 'Issued' ? 'submitted' : 'new')) + '">' + (st ? 'Stalled' : cs.stage) + '</span></div></div>';
+  }).join('') || '<div class="bfx-note">No applications yet. Start one to see it here.</div>';
+  var hrows = hh.map(function(c) {
+    return '<div class="bftr-row" ' + bfOc('bfOpenClient', c.id) + '><div class="bftr-n"><b>' + bfEsc(bfName(c)) + '</b><span>' + (c.status === 'Lead' ? 'Lead' : 'Client') + '</span></div><div class="bftr-v">' + bfTierBadge(c.score) + '</div><div class="bftr-s">' + bfEsc(c.state || '') + '</div></div>';
+  }).join('') || '<div class="bfx-note">No households yet.</div>';
+  var hd = function(a, b, c){ return '<div class="bftr-h"><span>' + a + '</span><span>' + b + '</span><span>' + c + '</span></div>'; };
+  return '<div class="bftr-grid"><div class="bfx-card bftr"><div class="bftr-top"><h3>Applications</h3><button class="bfx-btn pri" ' + bfOc('bfGo', 'desk') + '>Start new application</button></div>' + hd('Household', 'Value', 'Status') + arows + '<button class="bftr-all" ' + bfOc('bfGo', 'cases') + '>See all cases</button></div>' +
+    '<div class="bfx-card bftr"><div class="bftr-top"><h3>Households</h3><button class="bfx-btn pri" onclick="bfClientAsk()">Add household</button></div>' + hd('Household', 'Signal', 'State') + hrows + '<button class="bftr-all" ' + bfOc('bfGo', 'clients') + '>See all households</button></div></div><!--bf-trk-end-->';
+}
+(function() {
+  var prev = BF_PAGES['agent:dashboard'];
+  BF_PAGES['agent:dashboard'] = function() {
+    var h = prev(), MK = '<!--bf-today-end-->', i = h.indexOf(MK);
+    if (i < 0) return h;
+    return h.slice(0, i + MK.length) + bfTrackers() + h.slice(i + MK.length);
+  };
+})();
+/* the stale-opportunity alert belongs under the four KPI boxes, not above them */
+function bfAfterKpis(h) {
+  var o = h.indexOf('<div class="bfx-kpis bf-topkpi">'); if (o < 0) return -1;
+  var re = /<div\b|<\/div>/g, d = 0, x; re.lastIndex = o;
+  while ((x = re.exec(h))) { if (x[0] === '</div>') { d--; if (d === 0) return x.index + 6; } else d++; }
+  return -1;
+}
+['agent', 'agency'].forEach(function(t) {
+  var prev = BF_PAGES[t + ':dashboard'];
+  BF_PAGES[t + ':dashboard'] = function() {
+    var h = prev(), a = bfStaleAlert(bfScope());
+    if (!a || h.indexOf(a) < 0) return h;
+    h = h.replace(a, '');
+    var k = bfAfterKpis(h); if (k < 0) return h.replace('<!--bf-today-end-->', '<!--bf-today-end-->' + a);
+    return h.slice(0, k) + a.replace('margin-bottom:14px', 'margin:14px 0') + h.slice(k);
+  };
+});
+/* ── Households: one Filters panel instead of six dropdowns in a row ── */
+var BF_CFILT = [['cState', 'State'], ['cCar', 'Carrier'], ['cLob', 'Line'], ['cMulti', 'Lines held'], ['cAge', 'Age'], ['cOpp', 'Annuity opportunity']];
+function bfCfActive() { var f = _bfv.f; return BF_CFILT.filter(function(x){ return f[x[0]] && f[x[0]] !== 'all'; }); }
+function bfCfToggle() { _bfv.f.cFiltOpen = _bfv.f.cFiltOpen === '1' ? '0' : '1'; bfRender(); }
+function bfCfClear() { BF_CFILT.forEach(function(x){ _bfv.f[x[0]] = 'all'; }); bfRender(); }
+function bfCfOne(k) { _bfv.f[k] = 'all'; bfRender(); }
+bfClientFilterBar = function() {
+  var f = _bfv.f, S = bfScope(), states = [], cars = [];
+  S.clients.forEach(function(c){ if (c.state && states.indexOf(c.state) < 0) states.push(c.state); });
+  S.policies.forEach(function(p){ if (cars.indexOf(p.carrier) < 0) cars.push(p.carrier); });
+  states.sort(); cars.sort();
+  var opts = {
+    cState: [['all', 'All States']].concat(states.map(function(x){ return [x, x]; })),
+    cCar: [['all', 'All Carriers']].concat(cars.map(function(x){ return [x, x]; })),
+    cLob: [['all', 'All Lines']].concat(BF_LOB.map(function(x){ return [x, x]; })),
+    cMulti: [['all', 'Any'], ['one', 'One line'], ['two', 'Two or more'], ['three', 'Three or more']],
+    cAge: [['all', 'All Ages'], ['u55', 'Under 55'], ['a55', '55 to 64'], ['a65', '65 to 74'], ['a75', '75 and over']],
+    cOpp: [['all', 'Any'], ['yes', 'Has an opportunity'], ['no', 'No signal']]
+  };
+  var act = bfCfActive(), open = f.cFiltOpen === '1';
+  var label = function(k, v) { var o = opts[k].filter(function(x){ return x[0] === v; })[0]; return o ? o[1] : v; };
+  var chips = act.map(function(x){ return '<button type="button" class="bfcf-chip" onclick="bfCfOne(\'' + x[0] + '\')" aria-label="Remove ' + x[1] + ' filter">' + x[1] + ': ' + bfEsc(label(x[0], f[x[0]])) + ' <b>&times;</b></button>'; }).join('');
+  var panel = open ? '<div class="bfcf-panel">' + BF_CFILT.map(function(x) {
+    return '<label class="bfcf-f"><span>' + x[1] + '</span><select onchange="bfSetF(\'' + x[0] + '\', this.value)">' + opts[x[0]].map(function(o){ return '<option value="' + bfEsc(o[0]) + '"' + ((f[x[0]] || 'all') === o[0] ? ' selected' : '') + '>' + bfEsc(o[1]) + '</option>'; }).join('') + '</select></label>';
+  }).join('') + '<div class="bfcf-ft"><button type="button" class="bfx-btn" onclick="bfCfClear()"' + (act.length ? '' : ' disabled') + '>Clear all</button><button type="button" class="bfx-btn pri" onclick="bfCfToggle()">Done</button></div></div>' : '';
+  return '<div class="bfcf"><div class="bfcf-bar"><button type="button" class="bfx-btn bfcf-btn' + (open ? ' on' : '') + '" onclick="bfCfToggle()" aria-expanded="' + (open ? 'true' : 'false') + '"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></svg>Filters' + (act.length ? '<i>' + act.length + '</i>' : '') + '</button>' + chips + (act.length ? '<button type="button" class="bfcf-clear" onclick="bfCfClear()">Clear all</button>' : '') + '</div>' + panel + '</div>';
+};
+try {
+  var _bfLc = document.createElement('style'); _bfLc.id = 'bf-v2-launch';
+  _bfLc.textContent = '.bftr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}.bftr{padding:16px 18px}.bftr-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.bftr-top h3{margin:0}' +
+    '.bftr-h,.bftr-row{display:grid;grid-template-columns:minmax(0,1fr) 92px 96px;gap:10px;align-items:center}.bftr-h{font-size:11.5px;color:#6f6755;padding:4px 0 6px;border-bottom:1px solid #e7e1d0}.bftr-row{padding:9px 0;border-bottom:1px solid #f0ebdc;cursor:pointer}.bftr-row:hover{background:#faf7ef}' +
+    '.bftr-n b{display:block;font-size:13.5px;color:#3a3328;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bftr-n span{display:block;font-size:12px;color:#5c5546;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bftr-v{font-size:13px;color:#3a3328}.bftr-s{font-size:12.5px;color:#4a4336}' +
+    '.bftr-all{margin-top:10px;background:none;border:0;padding:0;font-size:12.5px;color:#0f6a50;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
+    '.bfcf{margin:10px 0 4px}.bfcf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bfcf-btn{display:inline-flex;align-items:center;gap:6px}.bfcf-btn.on{border-color:#157a5b;color:#0f6a50}.bfcf-btn i{font-style:normal;min-width:18px;height:18px;border-radius:9px;background:#157a5b;color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}' +
+    '.bfcf-chip{border:1px solid #d8d2c2;background:#faf7ef;border-radius:999px;padding:4px 10px;font-size:12px;color:#3a3328;cursor:pointer}.bfcf-chip b{margin-left:4px;font-weight:600}.bfcf-chip:hover{border-color:#157a5b}.bfcf-clear{background:none;border:0;font-size:12px;color:#5c5546;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
+    '.bfcf-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;margin-top:10px;padding:14px;border:1px solid #e7e1d0;border-radius:10px;background:#fff}.bfcf-f span{display:block;font-size:12px;color:#5c5546;margin-bottom:4px}.bfcf-f select{width:100%;border:1px solid #d8d2c2;border-radius:9px;padding:7px 10px;font-size:13px;font-family:var(--font);background:#fff}.bfcf-ft{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}' +
+    '@media(max-width:900px){.bftr-grid{grid-template-columns:1fr}.bfcf-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}';
+  document.head.appendChild(_bfLc);
+} catch (e) {}
 function bfV2Boot() { bfV2Scale(); if (!BF_V2.entry) bfShowPicker(); }
 
 /* ── Brookfield 2.0: labelled filter rows become dropdowns (Board/List toggle stays as it is) ── */
@@ -37915,6 +38061,11 @@ function bfMoveActivity(h) {
   togglePanel = function() { var m = bfEl('bf-quick-menu'); if (m) m.style.display = 'none'; return t0.apply(this, arguments); };
   var c0 = bfCalFull;
   bfCalFull = function() { var m = bfEl('bf-quick-menu'); if (m) m.style.display = 'none'; return c0.apply(this, arguments); };
+  /* the dialer and Quick add never stay open together (an active call is left alone) */
+  var d0 = bfDlToggle;
+  bfDlToggle = function() { try { var m = bfEl('bf-quick-menu'); if (m) m.style.display = 'none'; bfCalFullClose(); } catch (x) {} return d0.apply(this, arguments); };
+  var q1 = bfQuickToggle;
+  bfQuickToggle = function() { try { if (BF_DL.open && !BF_DL.call) { BF_DL.open = false; bfDlDraw(); } } catch (x) {} return q1.apply(this, arguments); };
 })();
 (function() {
   if (!document.createElement || !document.head) return;
