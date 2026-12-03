@@ -38535,7 +38535,7 @@ function bfIbTabs(tab, nums) {
       i = h.indexOf(MK); return i < 0 ? h : h.slice(0, i + MK.length) + tabs + h.slice(i + MK.length);
     }
     var head = bfHead('Inbox', 'Team messages, client emails and opportunities in one place.');
-    if (tab === 'team') return head + tabs + '<div class="bf-ib-team">' + bfChatPage().replace('class="bfm bfm-full"', 'class="bfm bfm-in"') + '</div>';
+    if (tab === 'team') return head + tabs + '<div class="bf-ib-team">' + bfChatPage().replace('class="bfm bfm-full"', 'class="bfm bfm-card"') + '</div>';
     if (tab === 'client') {
       var rows = cr.slice(0, 40).map(function(r) {
         return '<tr><td><b ' + bfOc('bfOpenClient', r.c.id, 'email') + ' style="cursor:pointer">' + bfName(r.c) + '</b></td><td>' + bfEsc(r.subj) + '</td><td>' + (r.ago === 0 ? 'Today' : r.ago + (r.ago === 1 ? ' day ago' : ' days ago')) + '</td><td>' + (r.unread ? '<span class="bfx-st risk">Unread</span>' : '<span class="bfx-st submitted">Read</span>') + '</td><td>' + '<button class="bfx-btn" ' + bfOc('bfOpenClient', r.c.id, 'email') + '>Open household emails</button></td></tr>';
@@ -38551,7 +38551,7 @@ function bfIbTabs(tab, nums) {
   };
   if (typeof document !== 'undefined' && document.head && !document.getElementById('bf-ib-css')) {
     var st = document.createElement('style'); st.id = 'bf-ib-css';
-    st.textContent = '.bf-ib-team .bfm-in{margin:0;height:calc(100vh - 300px);min-height:440px;border:1px solid var(--g200);border-radius:14px;background:#fff}';
+    st.textContent = '.bf-ib-team .bfm-card{margin:0;height:calc(100vh - 300px);min-height:440px;border:1px solid var(--g200);border-radius:14px;background:#fff}';
     document.head.appendChild(st);
   }
 })();
@@ -38693,7 +38693,7 @@ function bfIbAgencyRows() {
     var tab = f.ibTab, S = bfScope(), cr = bw ? [] : bfIbClientRows(), pg = bw ? [] : bfIbPolicyGaps(), op = bw ? [] : bfIbOppRows(), ar = bw ? bfIbAgencyRows() : [];
     var nums = { team: null, client: bw ? null : cr.filter(function(r){ return r.unread; }).length, annuity: bw ? ar.reduce(function(s, r){ return s + r.opps; }, 0) : op.length, policy: bw ? ar.reduce(function(s, r){ return s + r.gaps; }, 0) : pg.length };
     var tabs = bfIbTabs(tab, nums), head = bfHead('Inbox', bw ? 'Messages and opportunity counts across the agencies.' : 'Team messages, client emails and opportunities across your agency.');
-    if (tab === 'team') return head + tabs + '<div class="bf-ib-team">' + bfChatPage().replace('class="bfm bfm-full"', 'class="bfm bfm-in"') + '</div>';
+    if (tab === 'team') return head + tabs + '<div class="bf-ib-team">' + bfChatPage().replace('class="bfm bfm-full"', 'class="bfm bfm-card"') + '</div>';
     var card = function(title, note, tbl) { return head + tabs + '<div class="bfx-card"><h3>' + title + '</h3><div class="bfx-note" style="margin:0 0 10px">' + note + '</div>' + tbl + '</div>'; };
     if (bw) {
       if (tab === 'client') return card('Client communications', 'Client emails stay inside each agency. Home Office sees agency totals only, so no client names or emails appear here.', '<div class="bfx-note">Open an agency to see its activity.</div>');
