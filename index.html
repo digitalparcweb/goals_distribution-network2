@@ -2169,7 +2169,7 @@ body.bf-theme select:not([multiple]):focus{outline:0;border-color:var(--teal);bo
 .bfq-i{display:block;width:100%;text-align:left;border:none;background:none;border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;font-family:var(--font);color:var(--dark)}.bfq-i:hover{background:var(--g100)}
 
 /* dashboard customize */
-.bfd-bar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:-6px 0 14px}.bfd-hint{font-size:12px;color:var(--g500)}
+.bfd-bar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:-6px 0 14px}.bfd-hint{font-size:12px;color:var(--g500)}.bfd-btns{display:inline-flex;align-items:center;gap:8px}
 .bfd-panel{background:#fff;border:1px solid var(--g200);border-radius:14px;padding:16px 18px;margin-bottom:16px}
 .bfd-ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .bfd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
@@ -30369,9 +30369,9 @@ var BF_ICONS = {
   dollar: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'
 };
 var BF_NAV = {
-  agent:  [['dashboard', 'Dashboard', 'dash', 'Agent Dashboard'], ['inbox', 'Inbox', 'inbox', 'Opportunity Inbox'], ['clients', 'Households', 'users', 'Households & Leads'], ['policies', 'Policies', 'file', 'Policies'], ['cases', 'Cases', 'clip', 'Cases'], ['opps', 'Annuities', 'target', 'Annuities'], ['goals', 'Goals', 'flag', 'Goals'], ['acts', 'Activities', 'act', 'Activities']],
-  agency: [['dashboard', 'Dashboard', 'dash', 'Agency Dashboard'], ['review', 'Review', 'check', 'Principal Review Queue'], ['agents', 'Agents', 'users', 'Agents'], ['book', 'Agency Book', 'book', 'Agency Book'], ['cases', 'Cases', 'clip', 'Cases'], ['opps', 'Annuities', 'target', 'Annuities'], ['goals', 'Goals', 'flag', 'Goals'], ['reports', 'Reports', 'chart', 'Performance & Reports']],
-  bws:    [['dashboard', 'Dashboard', 'dash', 'Brookfield Dashboard'], ['agencies', 'Agencies', 'bld', 'Agencies'], ['cases', 'Cases', 'clip', 'Cases'], ['opps', 'Annuities', 'target', 'Annuities'], ['rules', 'Rules', 'sliders', 'Rules & Settings'], ['goals', 'Goals', 'flag', 'Goals'], ['sales', 'Sales', 'dollar', 'Sales & Policies'], ['reports', 'Reports', 'chart', 'Reports']]
+  agent:  [['dashboard', 'Dashboard', 'dash', 'Agent Dashboard'], ['inbox', 'Opportunities', 'inbox', 'Opportunities'], ['clients', 'Households', 'users', 'Households & Leads'], ['policies', 'Policies', 'file', 'Policies'], ['cases', 'Policy Tracker', 'clip', 'Policy Tracker'], ['opps', 'Annuity Tracker', 'target', 'Annuity Tracker'], ['goals', 'Goals', 'flag', 'Goals'], ['acts', 'Activities', 'act', 'Activities']],
+  agency: [['dashboard', 'Dashboard', 'dash', 'Agency Dashboard'], ['review', 'Review', 'check', 'Principal Review Queue'], ['agents', 'Agents', 'users', 'Agents'], ['book', 'Agency Book', 'book', 'Agency Book'], ['cases', 'Policy Tracker', 'clip', 'Policy Tracker'], ['opps', 'Annuity Tracker', 'target', 'Annuity Tracker'], ['goals', 'Goals', 'flag', 'Goals'], ['reports', 'Reports', 'chart', 'Performance & Reports']],
+  bws:    [['dashboard', 'Dashboard', 'dash', 'Brookfield Dashboard'], ['agencies', 'Agencies', 'bld', 'Agencies'], ['cases', 'Policy Tracker', 'clip', 'Policy Tracker'], ['opps', 'Annuity Tracker', 'target', 'Annuity Tracker'], ['rules', 'Rules', 'sliders', 'Rules & Settings'], ['goals', 'Goals', 'flag', 'Goals'], ['sales', 'Sales', 'dollar', 'Sales & Policies'], ['reports', 'Reports', 'chart', 'Reports']]
 };
 var BF_TIER_LABEL = { agent: 'Agent', agency: 'Agency', bws: 'Brookfield' };
 var BF_PAGES = {};   // 'tier:page' -> function returning HTML (filled in by the page modules)
@@ -32031,21 +32031,33 @@ function bfOppNewDo(cid) {
 var BF_DASH_DEFAULT_HIDE = {
   bws: ['the-production-lifecycle', 'premium-written-by-month', 'policy-volume-by-month', 'sales-and-opportunities-kept-apart'],
   agency: ['key-numbers-production-12-months'],
-  agent: []
+  agent: ['households']
 };
 var BF_DASH_SECTIONS = {
   bws: { 'agency-comparison': 'Network' },
   agency: { 'team': 'Team', 'top-annuity-opportunities': 'Annuity opportunities', 'premium-by-line-of-business': 'Book of business' },
   agent: {}
 };
+function bfDashUser() { var t = _bfv.tier; return t + ':' + (t === 'agent' ? _bfv.agent : (t === 'agency' ? _bfv.agency : 'hq')); }
+function bfDashSavedAll() { var j = null; try { j = JSON.parse(localStorage.getItem('bf_dash_saved_v2') || 'null'); } catch (e) {} return j || {}; }
 function bfDashState() {
-  if (!_bfv.hide) {
-    var h = null; try { h = JSON.parse(localStorage.getItem('bf_dash_hide_v2') || 'null'); } catch (e) {}
-    _bfv.hide = h || { bws: BF_DASH_DEFAULT_HIDE.bws.slice(), agency: BF_DASH_DEFAULT_HIDE.agency.slice(), agent: BF_DASH_DEFAULT_HIDE.agent.slice() };
+  var u = bfDashUser();
+  if (!_bfv.hide || _bfv.hideUser !== u) {
+    var sv = bfDashSavedAll()[u], d = { bws: BF_DASH_DEFAULT_HIDE.bws.slice(), agency: BF_DASH_DEFAULT_HIDE.agency.slice(), agent: BF_DASH_DEFAULT_HIDE.agent.slice() };
+    if (sv) d[_bfv.tier] = sv.slice();
+    _bfv.hide = d; _bfv.hideUser = u; _bfv.dashDirty = false;
   }
   return _bfv.hide;
 }
-function bfDashSave() { try { localStorage.setItem('bf_dash_hide_v2', JSON.stringify(_bfv.hide)); } catch (e) {} }
+function bfDashSave() { var all = bfDashSavedAll(); all[bfDashUser()] = (bfDashState()[_bfv.tier] || []).slice(); try { localStorage.setItem('bf_dash_saved_v2', JSON.stringify(all)); } catch (e) {} _bfv.dashDirty = false; }
+function bfDashSaveClick() {
+  bfDashSave(); _bfv.dashOpen = false; bfRender();
+  var who = _bfv.tier === 'agent' ? bfAgent(_bfv.agent).name : (_bfv.tier === 'agency' ? (BF_MANAGERS[_bfv.agency] || 'this manager') : 'the Home Office');
+  if (typeof showToast === 'function') showToast('Dashboard saved for ' + who);
+}
+function bfDashBtns() {
+  return '<span class="bfd-btns">' + (_bfv.dashDirty ? '<span class="bfd-hint">Not saved yet</span>' : '') + '<button class="bfx-btn" ' + bfOc('bfDashReset') + '>Reset to default</button><button class="bfx-btn pri" ' + bfOc('bfDashSaveClick') + '>Save</button></span>';
+}
 function bfSlug(t) { return String(t).replace(/<[^>]+>/g, ' ').toLowerCase().replace(/&[a-z]+;/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 function bfSplitTop(html) {
   var out = [], re = /<div\b|<\/div>/g, depth = 0, start = -1, last = 0, m;
@@ -32099,17 +32111,17 @@ function bfDashWrap(tier, html) {
   out.forEach(function(x, n) { if (/^<div class="bfx-sech"/.test(x)) { var nx = out[n + 1]; if (!nx || /^<div class="bfx-sech"/.test(nx)) return; } clean.push(x); });
   var open = !!_bfv.dashOpen, hidden = cat.filter(function(c){ return hide.indexOf(c.id) > -1; }).length;
   var bar = '<div class="bfd-bar"><button class="bfx-btn" ' + bfOc('bfDashPanel') + '>' + (open ? 'Close' : 'Customize') + '</button>' + (hidden ? '<span class="bfd-hint">' + hidden + ' hidden</span>' : '') + '</div>';
-  var panel = open ? '<div class="bfd-panel"><div class="bfd-ph"><b>Show or hide cards</b><button class="bfx-btn" ' + bfOc('bfDashReset') + '>Reset to default</button></div><div class="bfd-grid">' + cat.map(function(c){ return '<label class="bfd-opt"><input type="checkbox"' + (hide.indexOf(c.id) < 0 ? ' checked' : '') + ' onchange="bfDashToggle(\'' + c.id + '\')"><span>' + bfEsc(c.title) + '</span></label>'; }).join('') + '</div></div>' : '';
+  var panel = open ? '<div class="bfd-panel"><div class="bfd-ph"><b>Show or hide cards</b>' + bfDashBtns() + '</div><div class="bfd-grid">' + cat.map(function(c){ return '<label class="bfd-opt"><input type="checkbox"' + (hide.indexOf(c.id) < 0 ? ' checked' : '') + ' onchange="bfDashToggle(\'' + c.id + '\')"><span>' + bfEsc(c.title) + '</span></label>'; }).join('') + '</div></div>' : '';
   var tail = '</div><!--bf-head-end-->';
   if (head.slice(-tail.length) === tail) return head.slice(0, -tail.length) + bar + tail + panel + clean.join('');
   return head + bar + panel + clean.join('');
 }
-function bfDashPanel() { _bfv.dashOpen = !_bfv.dashOpen; bfRender(); }
+function bfDashPanel() { if (_bfv.dashOpen && _bfv.dashDirty) { _bfv.hide = null; bfDashState(); } _bfv.dashOpen = !_bfv.dashOpen; bfRender(); }
 function bfDashToggle(cid) {
   var h = bfDashState(), a = h[_bfv.tier], k = a.indexOf(cid); if (k > -1) a.splice(k, 1); else a.push(cid);
-  bfDashSave(); bfRender();
+  _bfv.dashDirty = true; bfRender();
 }
-function bfDashReset() { _bfv.hide = null; try { localStorage.removeItem('bf_dash_hide_v2'); } catch (e) {} bfDashState(); bfRender(); }
+function bfDashReset() { var d = BF_DASH_DEFAULT_HIDE[_bfv.tier] || []; bfDashState()[_bfv.tier] = d.slice(); _bfv.dashDirty = true; bfRender(); }
 (function() {
   ['agent', 'agency', 'bws'].forEach(function(t) {
     var key = t + ':dashboard', orig = BF_PAGES[key];
@@ -32344,7 +32356,7 @@ BF_PAGES['agent:inbox'] = function() {
   var hot = all.filter(function(o){ return BF.byId[o.client].score.tier === 'A'; }).length, fresh = all.filter(function(o){ return bfDaysFrom(o.found) >= -7; }).length;
   var kpis = '<div class="bfx-kpis">' + bfKpi('Waiting for You', all.length, 'Not yet contacted') + bfKpi('Hot', hot, 'Highest priority first') + bfKpi('New This Week', fresh, 'Found in the last 7 days') + bfKpi('Assets in Play', bfMoneyK(bfSum(all, bfOppAssets)), 'Potential, not sales') + '</div>';
   var chips = '<div class="bfo-f"><span>Priority</span>' + bfFilterChips('iTier', [['all', 'All'], ['A', 'Hot'], ['B', 'Warm'], ['C', 'Watch']], f.iTier) + '</div>';
-  return bfHead('Opportunity Inbox', 'Households worth a conversation, with the reasons. Each email uses wording approved by Brookfield. This is a prompt to consider a conversation, never advice.') + kpis + '<div style="margin:6px 0 12px">' + chips + '</div>' +
+  return bfHead('Opportunities', 'Households worth a conversation, with the reasons. Each email uses wording approved by Brookfield. This is a prompt to consider a conversation, never advice.') + kpis + '<div style="margin:6px 0 12px">' + chips + '</div>' +
     (rows.length ? rows.slice(0, 40).map(bfInboxCard).join('') : '<div class="bfx-card"><div class="bfx-note">Nothing is waiting. New opportunities appear here when a household meets a trigger.</div></div>') + (rows.length > 40 ? '<div class="bfx-note">Showing 40 of ' + rows.length + '.</div>' : '');
 };
 /* ── Principal review queue (agency) ── */
@@ -33399,7 +33411,7 @@ function bfDashExtra(t, html) {
     var S = bfScope();
     if (t === 'agent') {
       var hot = S.opps.filter(function(o){ return bfOppOpen(o) && o.status === 'identified' && BF.byId[o.client].score.tier === 'A'; }).length;
-      add = bfProdBlock('agent') + bfDashCard('Opportunity Inbox', 'New households to review, Hot first.', hot, 'Hot and not yet reviewed', 'inbox', '', 'Open inbox');
+      add = bfProdBlock('agent') + bfDashCard('Opportunities', 'New households to review, Hot first.', hot, 'Hot and not yet reviewed', 'inbox', '', 'Open opportunities');
     } else if (t === 'agency') {
       var pend = S.opps.filter(function(o){ return o.review && o.review.status === 'pending'; }).length;
       add = bfDashCard('Principal Review', 'Larger cases wait here for approval.', pend, 'waiting for your decision', 'review', '', 'Open queue');
@@ -34371,7 +34383,7 @@ BF_PAGES['agent:inbox'] = function() {
   var list = rows.length ? rows.slice(0, 40).map(tab === 'review' ? bfInboxCard : bfFollowCard).join('') : '<div class="bfx-card"><div class="bfx-note">' + (sets[tab].length ? 'Nothing matches these filters.' : ({ review: 'Nothing is waiting. New opportunities appear here when a household meets a trigger.', followup: 'No opportunities are in progress.', waiting: 'Nothing is waiting on your principal.', done: 'Nothing here yet.' })[tab]) + '</div></div>';
   var showLive = _bfv.live || (typeof location !== 'undefined' && /[?&]demo=1\b/.test(location.search + location.hash));
   var live = !showLive ? '' : '<button class="bfx-btn' + (_bfv.live ? ' pri' : '') + '" ' + bfOc('bfLiveToggle') + ' title="Simulates new data arriving, so you can see the inbox update on its own">' + (_bfv.live ? 'Live updates on' : 'Simulate live updates') + '</button>';
-  return bfHead('Opportunity Inbox', 'Households worth a conversation, with the reasons. Each email uses wording approved by Brookfield. This is a prompt to consider a conversation, never advice.', live) + kpis + tabs + bar + list + (rows.length > 40 ? '<div class="bfx-note">Showing 40 of ' + rows.length + '.</div>' : '');
+  return bfHead('Opportunities', 'Households worth a conversation, with the reasons. Each email uses wording approved by Brookfield. This is a prompt to consider a conversation, never advice.', live) + kpis + tabs + bar + list + (rows.length > 40 ? '<div class="bfx-note">Showing 40 of ' + rows.length + '.</div>' : '');
 };
 
 /* live updates: a new household event arrives every so often */
@@ -34496,7 +34508,7 @@ BF_PAGES['agent:dashboard'] = function() {
   var chart = '<div class="bfx-card" style="margin-bottom:14px"><h3>Production by Month</h3>' + bfDualChart(bfProdMonthly(S.policies)) + '</div>';
   var top = '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px">' +
     '<div class="bfx-card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Today\'s Work</h3><button class="bfx-btn" ' + bfOc('bfGo', 'acts') + '>All activities</button></div>' + workHtml + plan + '</div>' +
-    '<div class="bfx-card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Opportunity Inbox</h3><button class="bfx-btn" ' + bfOc('bfGo', 'inbox') + '>Open inbox</button></div><div style="font-size:12.5px;color:var(--g500);margin-bottom:6px">' + sets.review.length + ' to review' + (hot.length ? ', ' + hot.length + ' Hot' : '') + '</div>' + inboxRows + '</div>' +
+    '<div class="bfx-card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Opportunities</h3><button class="bfx-btn" ' + bfOc('bfGo', 'inbox') + '>Open opportunities</button></div><div style="font-size:12.5px;color:var(--g500);margin-bottom:6px">' + sets.review.length + ' to review' + (hot.length ? ', ' + hot.length + ' Hot' : '') + '</div>' + inboxRows + '</div>' +
     '<div class="bfx-card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Annuity Opportunities</h3><button class="bfx-btn" ' + bfOc('bfGo', 'opps') + '>View all</button></div>' + oppHtml + '</div></div>';
   return bfHead('Good Morning, ' + a.name.split(' ')[0], 'Your work for today, then your production and your book.') + top + kp + chart +
     '<div class="bfx-row"><div class="bfx-card"><h3>Policies by Line of Business</h3>' + lobBars + '<div style="font-size:11.5px;color:var(--g500);margin-top:10px">Active life, property and casualty, Medicare and annuity policies in your book.</div></div><div class="bfx-card"><h3>My Pipeline</h3>' + pipe + '<div style="font-size:11.5px;color:var(--g500);margin-top:10px">Opportunities by stage with estimated assets in play. Assets in play are potential, not sales.</div></div></div>' +
@@ -37598,9 +37610,9 @@ var BF_V2 = { entry: false, intro: {}, seen: false };
 try { BF_V2.entry = sessionStorage.getItem('bf2_picked') === '1'; } catch (e) { BF_V2.entry = false; }
 if (_bfv.f.dFull == null) _bfv.f.dFull = '0';
 var BF_GROUPS = {
-  agent:  [['Today', ['dashboard', 'inbox']], ['Clients', ['clients', 'opps']], ['Sell', ['desk', 'cases', 'policies']], ['Track', ['goals', 'earn', 'reports']], ['More', ['acts', 'subs', 'rules', 'docs']]],
-  agency: [['Today', ['dashboard', 'review']], ['Team', ['agents', 'subs']], ['Business', ['book', 'opps', 'cases', 'desk']], ['Track', ['goals', 'reports', 'earn']], ['More', ['rules', 'docs']]],
-  bws:    [['Overview', ['dashboard', 'agencies']], ['Business', ['opps', 'cases', 'desk', 'sales']], ['Track', ['goals', 'reports', 'earn']], ['More', ['subs', 'rules', 'docs']]]
+  agent:  [['Today', ['dashboard', 'inbox']], ['Clients', ['clients', 'policies']], ['Pipeline', ['opps', 'cases', 'desk']], ['Track', ['goals', 'earn', 'reports']], ['More', ['acts', 'subs', 'rules', 'docs']]],
+  agency: [['Today', ['dashboard', 'review']], ['Team', ['agents', 'subs']], ['Clients', ['book']], ['Pipeline', ['opps', 'cases', 'desk']], ['Track', ['goals', 'reports', 'earn']], ['More', ['rules', 'docs']]],
+  bws:    [['Overview', ['dashboard', 'agencies']], ['Pipeline', ['opps', 'cases', 'desk', 'sales']], ['Track', ['goals', 'reports', 'earn']], ['More', ['subs', 'rules', 'docs']]]
 };
 function bfNavMore() { _bfv.f.navMore = _bfv.f.navMore === '1' ? '0' : '1'; bfRenderNav(); }
 function bfNavCounts() {
@@ -37821,13 +37833,16 @@ function bfTodayItems(t) {
   }
   return out.slice(0, 4);
 }
+function bfBoxOn(id) { try { return (bfDashState()[_bfv.tier] || []).indexOf(id) < 0; } catch (e) { return true; } }
 function bfTodayCard(t) {
+  var END = '<!--bf-today-end-->';
+  if (!bfBoxOn('what-to-do-today')) return END;
   var items = bfTodayItems(t), col = { r: '#b91c1c', a: '#b45309', b: '#4a4336' };
   var body = items.map(function(x, i) {
-    return '<div class="bft-row"><span class="bft-n" style="background:' + (col[x[0]] || '#4a4336') + '">' + (i + 1) + '</span><div class="bft-t"><b>' + bfEsc(x[1]) + '</b><span>' + bfEsc(x[2]) + '</span></div><button class="bfx-btn" ' + bfOc.apply(null, x[4]) + '>' + x[3] + '</button></div>';
-  }).join('') || '<div class="bfx-note">You are all caught up. Nothing needs attention right now.</div>';
+    return '<div class="bft-row"><span class="bft-n" aria-hidden="true" style="background:' + (col[x[0]] || '#4a4336') + '"></span><div class="bft-t"><b>' + bfEsc(x[1]) + '</b><span>' + bfEsc(x[2]) + '</span></div><button class="bfx-btn" ' + bfOc.apply(null, x[4]) + '>' + x[3] + '</button></div>';
+  }).join('') || '<div class="bfx-note" style="grid-column:1/-1">You are all caught up. Nothing needs attention right now.</div>';
   var act = t === 'agent' ? '<button class="bfx-btn pri" ' + bfOc('bfGo', 'desk') + '>Start a quote</button>' : '';
-  return '<div class="bfx-card bft-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><h3>What to do today</h3><div class="bft-sub">Most important first. Everything else is one click away.</div></div>' + act + '</div>' + body + '</div><!--bf-today-end-->';
+  return '<div class="bfx-card bft-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><h3>What to do today</h3><div class="bft-sub">Red and amber dots mean urgent. Everything else is one click away.</div></div>' + act + '</div><div class="bft-grid">' + body + '</div></div>' + END;
 }
 /* put a control at the top-right of a page header (beside any button already there) */
 function bfHeadAddRight(head, ctl) {
@@ -37878,7 +37893,7 @@ function bfDashFull() { _bfv.f.dFull = _bfv.f.dFull === '1' ? '0' : '1'; bfRende
     '.bfpk-card b{font-size:17px;color:var(--dark)}.bfpk-card em{font-style:normal;font-size:12.5px;color:var(--g500)}.bfpk-d{font-size:13.5px;line-height:1.55;color:var(--g600);margin:8px 0 14px}.bfpk-go{margin-top:auto;font-size:13px;font-weight:700;color:var(--teal2,#17896a)}' +
     '.bfin-box{max-width:520px}.bfin-lead{font-size:13.5px;color:var(--g500);margin:6px 0 18px}.bfin-step{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--g100);font-size:13px;line-height:1.55;color:var(--g600)}.bfin-step b{display:block;color:var(--dark);font-size:13.5px;margin-bottom:2px}' +
     '.bfin-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center}.bfin-ft{display:flex;justify-content:flex-end;margin-top:16px}' +
-    '.bft-sub{font-size:12.5px;color:var(--g500);margin:3px 0 10px}.bft-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--g100)}' +
+    '.bft-sub{font-size:12.5px;color:var(--g500);margin:3px 0 10px}.bft-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--g100)}.bft-grid .bft-row{border-top:1px solid #e7e1d0}' +
     '.bft-n{flex:none;width:26px;height:26px;border-radius:50%;color:#fff;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center}' +
     '.bft-t{flex:1;min-width:0}.bft-t>b{display:block;font-size:14px;color:var(--dark)}.bft-t>span{display:block;font-size:12.5px;color:var(--g500);margin-top:2px}' +
     '.bft-toggle{display:flex;align-items:center;gap:12px;margin:2px 0 18px}.bfx-head>div:last-child:has(.bft-hide){display:flex;gap:10px;align-items:center}.bft-toggle span{font-size:12.5px;color:var(--g500)}';
@@ -37989,10 +38004,40 @@ function bfContactCard(c) {
     '.bfdd summary{display:grid;grid-template-columns:1fr 14px;align-items:center;column-gap:8px;row-gap:2px}.bfdd summary span{grid-column:1}.bfdd summary i{grid-column:1;grid-row:2;margin:0;font-size:12px}.bfdd summary::after{grid-column:2;grid-row:1/span 2;margin-left:0;justify-self:center}';
   document.head.appendChild(st);
 })();
-/* ── launchpad: Application tracker and Household tracker on the Agent dashboard ── */
-function bfTrkApps() {
+/* ── dashboard boxes: Agent, Agency Manager and Brookfield Home Office ── */
+function bfRoleBox(title, btn, heads, rows, foot, cls) {
+  var hd = '<div class="bftr-h"><span>' + heads[0] + '</span><span>' + heads[1] + '</span><span>' + heads[2] + '</span></div>';
+  var one = function(r) { return '<div class="bftr-row" ' + r[4] + '><div class="bftr-n"><b>' + bfEsc(r[0]) + '</b><span>' + bfEsc(r[1]) + '</span></div><div class="bftr-v">' + r[2] + '</div><div class="bftr-s">' + r[3] + '</div></div>'; };
+  var body;
+  if (!rows.length) body = '<div class="bfx-note">Nothing to show yet.</div>';
+  else if (cls && cls.indexOf('two') > -1) { var h = Math.ceil(rows.length / 2); body = '<div class="bftr-2"><div>' + hd + rows.slice(0, h).map(one).join('') + '</div><div>' + hd + rows.slice(h).map(one).join('') + '</div></div>'; }
+  else body = hd + rows.map(one).join('');
+  return '<div class="bfx-card bftr ' + (cls || '') + '"><div class="bftr-top"><h3>' + title + '</h3>' + btn + '</div>' + body + (foot ? '<button class="bftr-all" ' + foot[1] + '>' + foot[0] + '</button>' : '') + '</div>';
+}
+function bfBoxGrid(boxes) {
+  var on = boxes.filter(function(b){ return bfBoxOn(b[0]); });
+  if (!on.length) return '<!--bf-trk-end-->';
+  return '<div class="bftr-grid' + (on.length === 1 ? ' one' : '') + '">' + on.map(function(b){ return b[1]; }).join('') + '</div><!--bf-trk-end-->';
+}
+function bfSdScope() { var t = _bfv.tier; return BF_SD.cases.filter(function(c){ return t === 'agent' ? c.agent === _bfv.agent : (t === 'agency' ? c.agency === _bfv.agency : true); }); }
+function bfBoxApps() {
+  var rows = bfSdScope().slice().sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); }).slice(0, 6).map(function(c) {
+    var cl = BF.byId[c.client], ret = c.ret > 0, st = c.done ? 'Complete' : (ret ? 'Returned' : (BF_SD_COLN[Math.min(c.step, BF_SD_COLN.length - 1)] || 'Pre-Sale Analysis'));
+    return [cl ? cl.name : 'Household', (c.n && c.n.fund) || 'Annuity application', bfMoney((c.n && c.n.amount) || 0), '<span class="bfx-st ' + (ret ? 'risk' : 'new') + '">' + bfEsc(st) + '</span>', bfOc('bfSdOpen', c.id)];
+  });
+  return bfRoleBox('Applications', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'desk') + '>Start new application</button>', ['Household', 'Value', 'Status'], rows, ['Open Sales Desk', bfOc('bfGo', 'desk')]);
+}
+function bfBoxPolicies() {
   var S = bfScope();
-  return S.cases.slice().sort(function(a, b){ return (b.opened || 0) - (a.opened || 0); }).slice(0, 6);
+  var rows = S.cases.slice().sort(function(a, b){ var sa = bfCaseStalled(a) ? 0 : 1, sb = bfCaseStalled(b) ? 0 : 1; return sa !== sb ? sa - sb : (b.opened || 0) - (a.opened || 0); }).slice(0, 6).map(function(cs) {
+    var p = bfPolOf(cs), c = BF.byId[cs.client], st = bfCaseStalled(cs);
+    return [c.name, p.lob + ' · ' + p.product, bfMoney(p.premium), '<span class="bfx-st ' + (st ? 'risk' : (cs.stage === 'Issued' ? 'submitted' : 'new')) + '">' + (st ? 'Stalled' : cs.stage) + '</span>', bfOc('bfOpenClient', c.id, 'policies')];
+  });
+  return bfRoleBox('Policies', '<button class="bfx-btn pri" onclick="bfPolNewAsk()">New policy application</button>', ['Household', 'Premium', 'Status'], rows, ['Open policy tracker', bfOc('bfGo', 'cases')]);
+}
+function bfBoxHouseholds() {
+  var rows = bfTrkHh().map(function(c){ return [c.name, c.status === 'Lead' ? 'Lead' : 'Client', bfTierBadge(c.score), bfEsc(c.state || ''), bfOc('bfOpenClient', c.id)]; });
+  return bfRoleBox('Households', '<button class="bfx-btn pri" onclick="bfClientAsk()">Add household</button>', ['Household', 'Signal', 'State'], rows, ['See all households', bfOc('bfGo', 'clients')], 'wide two');
 }
 function bfTrkHh() {
   var S = bfScope(), rk = { A: 0, B: 1, C: 2 };
@@ -38001,71 +38046,49 @@ function bfTrkHh() {
     return ra !== rb ? ra - rb : (a.profileUpdated || 0) - (b.profileUpdated || 0);
   }).slice(0, 6);
 }
-function bfTrackers() {
-  var apps = bfTrkApps(), hh = bfTrkHh(), t = _bfv.tier;
-  var arows = apps.map(function(cs) {
-    var p = bfPolOf(cs), c = BF.byId[cs.client], v = p.value > 0 ? p.value : p.premium, st = bfCaseStalled(cs);
-    return '<div class="bftr-row" ' + bfOc('bfOpenClient', c.id, 'policies') + '><div class="bftr-n"><b>' + bfEsc(bfName(c)) + '</b><span>' + bfEsc(p.product) + '</span></div><div class="bftr-v">' + bfMoney(v) + '</div><div class="bftr-s"><span class="bfx-st ' + (st ? 'risk' : (cs.stage === 'Issued' ? 'submitted' : 'new')) + '">' + (st ? 'Stalled' : cs.stage) + '</span></div></div>';
-  }).join('') || '<div class="bfx-note">No applications yet. Start one to see it here.</div>';
-  var hrows = hh.map(function(c) {
-    return '<div class="bftr-row" ' + bfOc('bfOpenClient', c.id) + '><div class="bftr-n"><b>' + bfEsc(bfName(c)) + '</b><span>' + (c.status === 'Lead' ? 'Lead' : 'Client') + '</span></div><div class="bftr-v">' + bfTierBadge(c.score) + '</div><div class="bftr-s">' + bfEsc(c.state || '') + '</div></div>';
-  }).join('') || '<div class="bfx-note">No households yet.</div>';
-  var hd = function(a, b, c){ return '<div class="bftr-h"><span>' + a + '</span><span>' + b + '</span><span>' + c + '</span></div>'; };
-  return '<div class="bftr-grid"><div class="bfx-card bftr"><div class="bftr-top"><h3>Applications</h3><button class="bfx-btn pri" ' + bfOc('bfGo', 'desk') + '>Start new application</button></div>' + hd('Household', 'Value', 'Status') + arows + '<button class="bftr-all" ' + bfOc('bfGo', 'cases') + '>See all cases</button></div>' +
-    '<div class="bfx-card bftr"><div class="bftr-top"><h3>Households</h3><button class="bfx-btn pri" onclick="bfClientAsk()">Add household</button></div>' + hd('Household', 'Signal', 'State') + hrows + '<button class="bftr-all" ' + bfOc('bfGo', 'clients') + '>See all households</button></div></div><!--bf-trk-end-->';
+function bfBoxTeam() {
+  var S = bfScope();
+  var team = S.agents.map(function(a){ return { a: a, x: bfAgentAttn(a.id) }; }).sort(function(p, q){ return q.x.n - p.x.n; }).slice(0, 6).map(function(r) {
+    return [r.a.name, r.x.s.openOpps + ' open opportunities', bfPct(bfAgentPlaced(r.a), BF.goals[r.a.id]) + '% of goal', bfAttnPill(r.x.n), bfOc('bfOpenAgent', r.a.id)];
+  });
+  return bfRoleBox('Team', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'agents') + '>View team</button>', ['Agent', 'Goal', 'Needs attention'], team, ['See all agents', bfOc('bfGo', 'agents')]);
 }
-(function() {
-  var prev = BF_PAGES['agent:dashboard'];
-  BF_PAGES['agent:dashboard'] = function() {
-    var h = prev(), MK = '<!--bf-today-end-->', i = h.indexOf(MK);
-    if (i < 0) return h;
-    return h.slice(0, i + MK.length) + bfTrackers() + h.slice(i + MK.length);
-  };
-})();
-/* ── launchpad boxes for Agency managers and Brookfield Home Office ── */
-function bfRoleBox(title, btn, heads, rows, foot) {
-  var hd = '<div class="bftr-h"><span>' + heads[0] + '</span><span>' + heads[1] + '</span><span>' + heads[2] + '</span></div>';
-  var body = rows.map(function(r) {
-    return '<div class="bftr-row" ' + r[4] + '><div class="bftr-n"><b>' + bfEsc(r[0]) + '</b><span>' + bfEsc(r[1]) + '</span></div><div class="bftr-v">' + r[2] + '</div><div class="bftr-s">' + r[3] + '</div></div>';
-  }).join('') || '<div class="bfx-note">Nothing to show yet.</div>';
-  return '<div class="bfx-card bftr"><div class="bftr-top"><h3>' + title + '</h3>' + btn + '</div>' + hd + body + (foot ? '<button class="bftr-all" ' + foot[1] + '>' + foot[0] + '</button>' : '') + '</div>';
+function bfBoxCases() {
+  var S = bfScope();
+  var apps = S.cases.slice().sort(function(a, b){ var sa = bfCaseStalled(a) ? 0 : 1, sb = bfCaseStalled(b) ? 0 : 1; return sa !== sb ? sa - sb : (b.opened || 0) - (a.opened || 0); }).slice(0, 6).map(function(cs) {
+    var p = bfPolOf(cs), c = BF.byId[cs.client], st = bfCaseStalled(cs);
+    return [c.name, bfAgent(cs.agent).name, bfMoney(p.value > 0 ? p.value : p.premium), '<span class="bfx-st ' + (st ? 'risk' : 'new') + '">' + (st ? 'Stalled' : cs.stage) + '</span>', bfOc('bfOpenClient', c.id, 'policies')];
+  });
+  return bfRoleBox('Cases', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'cases') + '>Review cases</button>', ['Household', 'Value', 'Status'], apps, ['See all cases', bfOc('bfGo', 'cases')]);
 }
 function bfAgentAttn(id) {
   var s = bfAgentStats(id), stalled = BF.cases.filter(function(cs){ return cs.agent === id && bfCaseStalled(cs); }).length;
   return { n: s.overdue + s.unworked + stalled, s: s, stalled: stalled };
 }
 function bfAttnPill(n) { return n > 0 ? '<span class="bfx-st risk">' + n + (n === 1 ? ' item' : ' items') + '</span>' : '<span class="bfx-mask">None</span>'; }
-function bfAgencyBoxes() {
-  var S = bfScope();
-  var team = S.agents.map(function(a){ var x = bfAgentAttn(a.id); return { a: a, x: x }; }).sort(function(p, q){ return q.x.n - p.x.n; }).slice(0, 6).map(function(r) {
-    var gp = bfPct(bfAgentPlaced(r.a), BF.goals[r.a.id]);
-    return [r.a.name, r.x.s.openOpps + ' open opportunities', gp + '% of goal', bfAttnPill(r.x.n), bfOc('bfOpenAgent', r.a.id)];
-  });
-  var apps = S.cases.slice().sort(function(a, b){ var sa = bfCaseStalled(a) ? 0 : 1, sb = bfCaseStalled(b) ? 0 : 1; return sa !== sb ? sa - sb : (b.opened || 0) - (a.opened || 0); }).slice(0, 6).map(function(cs) {
-    var p = bfPolOf(cs), c = BF.byId[cs.client], st = bfCaseStalled(cs);
-    return [bfName(c), bfAgent(cs.agent).name, bfMoney(p.value > 0 ? p.value : p.premium), '<span class="bfx-st ' + (st ? 'risk' : 'new') + '">' + (st ? 'Stalled' : cs.stage) + '</span>', bfOc('bfOpenClient', c.id, 'policies')];
-  });
-  return '<div class="bftr-grid">' + bfRoleBox('Team', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'agents') + '>View team</button>', ['Agent', 'Goal', 'Needs attention'], team, ['See all agents', bfOc('bfGo', 'agents')]) +
-    bfRoleBox('Applications', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'cases') + '>Review cases</button>', ['Household', 'Value', 'Status'], apps, ['See all cases', bfOc('bfGo', 'cases')]) + '</div><!--bf-trk-end-->';
-}
-function bfBwsBoxes() {
-  var rows = BF_AGENCIES.map(function(a) {
-    var s = bfAgencyStats(a.id), st = BF.cases.filter(function(cs){ return cs.agency === a.id && bfCaseStalled(cs); }).length;
-    return { a: a, s: s, st: st };
-  });
+function bfBoxAgencies() {
+  var rows = BF_AGENCIES.map(function(a) { var s = bfAgencyStats(a.id), st = BF.cases.filter(function(cs){ return cs.agency === a.id && bfCaseStalled(cs); }).length; return { a: a, s: s, st: st }; });
   var ag = rows.slice().sort(function(p, q){ return q.st - p.st; }).slice(0, 6).map(function(r){ return [r.a.name, r.s.agents + ' agents', bfMoneyK(r.s.prem), bfAttnPill(r.st), bfOc('bfOpenAgency', r.a.id)]; });
+  return bfRoleBox('Agencies', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'agencies') + '>All agencies</button>', ['Agency', 'Premium', 'Needs attention'], ag, ['See all agencies', bfOc('bfGo', 'agencies')]);
+}
+function bfBoxPipeline() {
+  var rows = BF_AGENCIES.map(function(a) { var s = bfAgencyStats(a.id), st = BF.cases.filter(function(cs){ return cs.agency === a.id && bfCaseStalled(cs); }).length; return { a: a, s: s, st: st }; });
   var open = BF.opps.filter(bfOppOpen), stalledAll = BF.cases.filter(bfCaseStalled).length, assets = bfSum(open, bfOppAssets);
   var pipe = rows.slice().sort(function(p, q){ return q.s.assets - p.s.assets; }).slice(0, 6).map(function(r){ return [r.a.name, r.s.open + ' open opportunities', bfMoneyK(r.s.assets), r.st + ' stalled', bfOc('bfOpenAgency', r.a.id)]; });
   var sum = '<div class="bftr-sum"><span>In play <b>' + bfMoneyK(assets) + '</b></span><span>Open opportunities <b>' + open.length + '</b></span><span>Stalled cases <b>' + stalledAll + '</b></span></div>';
-  return '<div class="bftr-grid">' + bfRoleBox('Agencies', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'agencies') + '>All agencies</button>', ['Agency', 'Premium', 'Needs attention'], ag, ['See all agencies', bfOc('bfGo', 'agencies')]) +
-    bfRoleBox('Pipeline by agency', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'opps') + '>See opportunities</button>', ['Agency', 'In play', 'Cases'], pipe, ['See all opportunities', bfOc('bfGo', 'opps')]).replace('<div class="bftr-h">', sum + '<div class="bftr-h">') + '</div><!--bf-trk-end-->';
+  return bfRoleBox('Pipeline by agency', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'opps') + '>See opportunities</button>', ['Agency', 'In play', 'Cases'], pipe, ['See all opportunities', bfOc('bfGo', 'opps')]).replace('<div class="bftr-h">', sum + '<div class="bftr-h">');
 }
-['agency', 'bws'].forEach(function(t) {
+function bfBoxesFor(t) {
+  if (t === 'agent') return bfBoxGrid([['applications', bfBoxApps()], ['policies', bfBoxPolicies()], ['households', bfBoxHouseholds()]]);
+  if (t === 'agency') return bfBoxGrid([['team', bfBoxTeam()], ['cases', bfBoxCases()]]);
+  return bfBoxGrid([['agencies', bfBoxAgencies()], ['pipeline-by-agency', bfBoxPipeline()]]);
+}
+['agent', 'agency', 'bws'].forEach(function(t) {
   var prev = BF_PAGES[t + ':dashboard'];
   BF_PAGES[t + ':dashboard'] = function() {
     var h = prev(), MK = '<!--bf-today-end-->', i = h.indexOf(MK);
     if (i < 0) return h;
-    return h.slice(0, i + MK.length) + (t === 'agency' ? bfAgencyBoxes() : bfBwsBoxes()) + h.slice(i + MK.length);
+    return h.slice(0, i + MK.length) + bfBoxesFor(t) + h.slice(i + MK.length);
   };
 });
 /* ── Agency Book: the same Filters button, with Agent and Find gaps inside ── */
@@ -38137,14 +38160,305 @@ bfClientFilterBar = function() {
 try {
   var _bfLc = document.createElement('style'); _bfLc.id = 'bf-v2-launch';
   _bfLc.textContent = '.bftr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}.bftr{padding:16px 18px}.bftr-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.bftr-top h3{margin:0}' +
-    '.bftr-h,.bftr-row{display:grid;grid-template-columns:minmax(0,1fr) 92px 96px;gap:10px;align-items:center}.bftr-h{font-size:11.5px;color:#6f6755;padding:4px 0 6px;border-bottom:1px solid #e7e1d0}.bftr-row{padding:9px 0;border-bottom:1px solid #f0ebdc;cursor:pointer}.bftr-row:hover{background:#faf7ef}' +
+    '.bftr{overflow:hidden!important}.bftr .bfx-st{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.bftr-h,.bftr-row{display:grid;grid-template-columns:minmax(0,1fr) 84px 150px;gap:10px;align-items:center}.bftr-h{font-size:11.5px;color:#6f6755;padding:4px 0 6px;border-bottom:1px solid #e7e1d0}.bftr-row{padding:9px 0;border-bottom:1px solid #f0ebdc;cursor:pointer}.bftr-row:hover{background:#faf7ef}' +
     '.bftr-n>b{display:block;font-size:13.5px;color:#3a3328;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bftr-n>span{display:block;font-size:12px;color:#5c5546;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bftr-v{font-size:13px;color:#3a3328}.bftr-s{font-size:12.5px;color:#4a4336}' +
     '.bftr-all{margin-top:10px;background:none;border:0;padding:0;font-size:12.5px;color:#0f6a50;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
+    '.bfx-head:has(.bft-hide){flex-wrap:nowrap;gap:16px;align-items:flex-start}.bfx-head:has(.bft-hide)>div:first-child{min-width:0;flex:1 1 auto}.bfx-head:has(.bft-hide)>div:last-child{flex:none}.bftr .bf-lk{border-bottom:0!important}' +
+    '.bft-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:6px}.bft-grid .bft-row{display:grid;grid-template-columns:14px minmax(0,1fr);grid-template-areas:"n t" "b b";column-gap:12px;row-gap:12px;align-items:start;border:1px solid #e7e1d0;border-radius:12px;padding:14px;background:#fff}.bft-grid .bft-row .bft-n{grid-area:n;width:10px;height:10px;border-radius:50%;margin-top:5px;justify-self:center}.bft-grid .bft-row .bft-t{grid-area:t}.bft-grid .bft-row>button{grid-area:b;justify-self:start}.bft-grid .bft-row:hover{border-color:#c9c2ae}' +
+    '.bftr-grid .wide{grid-column:1/-1}.bftr-grid.one{grid-template-columns:minmax(0,1fr)}.bftr-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}' +
+    '@media(max-width:900px){.bft-grid,.bftr-2{grid-template-columns:1fr}}' +
     '.bftr-sum{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:#4a4336;margin:0 0 8px}.bftr-sum b{color:#3a3328;margin-left:4px}.bfcf{margin:10px 0 4px}.bfcf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bfcf-btn{display:inline-flex;align-items:center;gap:6px}.bfcf-btn.on{border-color:#157a5b;color:#0f6a50}.bfcf-btn i{font-style:normal;min-width:18px;height:18px;border-radius:9px;background:#157a5b;color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}' +
     '.bfcf-chip{border:1px solid #d8d2c2;background:#faf7ef;border-radius:999px;padding:4px 10px;font-size:12px;color:#3a3328;cursor:pointer}.bfcf-chip b{margin-left:4px;font-weight:600}.bfcf-chip:hover{border-color:#157a5b}.bfcf-clear{background:none;border:0;font-size:12px;color:#5c5546;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
     '.bfcf-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;margin-top:10px;padding:14px;border:1px solid #e7e1d0;border-radius:10px;background:#fff}.bfcf-f span{display:block;font-size:12px;color:#5c5546;margin-bottom:4px}.bfcf-f select{width:100%;border:1px solid #d8d2c2;border-radius:9px;padding:7px 10px;font-size:13px;font-family:var(--font);background:#fff}.bfcf-ft{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}' +
     '@media(max-width:900px){.bftr-grid{grid-template-columns:1fr}.bfcf-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}';
   document.head.appendChild(_bfLc);
+} catch (e) {}
+/* ── Policy Tracker (Agent): the Cases page, renamed and extended to every line ── */
+BF_NAV.agent.forEach(function(n) { if (n[0] === 'cases') { n[1] = 'Policy Tracker'; n[3] = 'Policy Tracker'; } });
+(function() {
+  var f0 = bfCasesFiltered;
+  bfCasesFiltered = function() { var rows = f0(), l = _bfv.f.cLine; return l && l !== 'all' ? rows.filter(function(cs){ return bfPolOf(cs).lob === l; }) : rows; };
+  var p0 = BF_PAGES['agent:cases'];
+  BF_PAGES['agent:cases'] = function() {
+    var h = p0(), f = _bfv.f, open = bfOpenCases(bfScope().cases), by = {};
+    open.forEach(function(cs){ var l = bfPolOf(cs).lob; by[l] = (by[l] || 0) + 1; });
+    h = h.replace('<div class="bfx-title">Cases</div>', '<div class="bfx-title">Policy Tracker</div>');
+    h = h.replace(/<div class="bfx-sub">[^<]*<\/div>/, '<div class="bfx-sub">Every application from submitted to issued, across Life, P&amp;C, Medicare and annuity. Stalled cases are flagged so nothing waits unnoticed.</div>');
+    h = h.replace('</div><!--bf-head-end-->', '<div><button class="bfx-btn pri" onclick="bfPolNewAsk()">New policy application</button></div></div><!--bf-head-end-->');
+    var lines = [['all', 'All lines'], ['Life', 'Life (' + (by.Life || 0) + ')'], ['P&C', 'P&C (' + (by['P&C'] || 0) + ')'], ['Medicare', 'Medicare (' + (by.Medicare || 0) + ')'], ['Annuity', 'Annuity (' + (by.Annuity || 0) + ')']];
+    var chips = '<div class="bfx-filters" style="margin:0 0 10px"><span style="font-size:12px;color:var(--g500)">Line</span>' + bfFilterChips('cLine', lines, f.cLine || 'all') + '</div>';
+    return h.replace('<div class="bfx-card"><h3 style="margin-bottom:6px">', chips + '<div class="bfx-card"><h3 style="margin-bottom:6px">');
+  };
+})();
+['agency', 'bws'].forEach(function(t) {
+  var p0 = BF_PAGES[t + ':cases'];
+  BF_PAGES[t + ':cases'] = function() {
+    var h = p0(), f = _bfv.f, open = bfOpenCases(bfScope().cases), by = {};
+    open.forEach(function(cs){ var l = bfPolOf(cs).lob; by[l] = (by[l] || 0) + 1; });
+    var lines = [['all', 'All lines'], ['Life', 'Life (' + (by.Life || 0) + ')'], ['P&C', 'P&C (' + (by['P&C'] || 0) + ')'], ['Medicare', 'Medicare (' + (by.Medicare || 0) + ')'], ['Annuity', 'Annuity (' + (by.Annuity || 0) + ')']];
+    var chips = '<div class="bfx-filters" style="margin:0 0 10px"><span style="font-size:12px;color:var(--g500)">Line</span>' + bfFilterChips('cLine', lines, f.cLine || 'all') + '</div>';
+    return h.replace('<div class="bfx-card"><h3 style="margin-bottom:6px">', chips + '<div class="bfx-card"><h3 style="margin-bottom:6px">');
+  };
+});
+var BF_POL_LINES = ['Life', 'P&C', 'Medicare'];
+function bfPolProducts(lob) {
+  var seen = {}, out = [];
+  BF.policies.forEach(function(p) { if (p.lob !== lob) return; var k = p.carrier + '|' + p.product; if (!seen[k]) { seen[k] = 1; out.push([k, p.carrier + ' — ' + p.product]); } });
+  return out.sort(function(a, b){ return a[1] < b[1] ? -1 : 1; });
+}
+function bfPolNewLine() {
+  var l = bfV('bf-pn-l'), sel = bfEl('bf-pn-p'); if (!sel) return;
+  sel.innerHTML = bfPolProducts(l).map(function(o){ return '<option value="' + bfEsc(o[0]) + '">' + bfEsc(o[1]) + '</option>'; }).join('');
+}
+function bfPolNewAsk() {
+  var S = bfScope();
+  var opts = S.clients.slice().sort(function(a, b){ return a.name < b.name ? -1 : 1; }).map(function(c){ return [c.id, c.name + (c.status === 'Lead' ? ' (lead)' : '')]; });
+  if (!opts.length) { showToast('Add a household first'); return; }
+  var body = bfField('Household', bfSelect('bf-pn-c', opts)) +
+    bfField('Line of business', bfSelect('bf-pn-l', BF_POL_LINES).replace('<select id="bf-pn-l"', '<select onchange="bfPolNewLine()" id="bf-pn-l"')) +
+    bfField('Carrier and product', bfSelect('bf-pn-p', bfPolProducts(BF_POL_LINES[0]))) +
+    bfField('Annual premium', bfInput('bf-pn-m', '', 'number', 'For example 2400'));
+  bfModal('New policy application', body, 'Create application', 'bfPolNewDo()');
+}
+function bfPolNewDo() {
+  var cid = bfV('bf-pn-c'), lob = bfV('bf-pn-l'), prod = String(bfV('bf-pn-p') || '').split('|'), prem = parseFloat(bfV('bf-pn-m'));
+  var c = BF.byId[cid];
+  if (!c || prod.length < 2) { showToast('Choose a household and a product'); return; }
+  if (!(prem > 0)) { showToast('Enter the annual premium'); return; }
+  var n = BF.policies.length + 1; while (BF.policies.some(function(p){ return p.id === 'p' + n; })) n++;
+  var k = BF.cases.length + 1; while (BF.cases.some(function(x){ return x.id === 'cs' + k; })) k++;
+  var pol = { id: 'p' + n, client: cid, agent: c.agent, agency: c.agency, lob: lob, carrier: prod[0], product: prod.slice(1).join('|'), status: 'Pending', effective: bfAt(30), renewal: bfAt(395), number: 'PL-' + (500000 + n), premium: Math.round(prem), value: 0, surrenderEnds: null, 'case': 'cs' + k, issuedViaOpp: false };
+  BF.policies.push(pol);
+  BF.cases.push({ id: 'cs' + k, policy: pol.id, client: cid, agent: c.agent, agency: c.agency, stage: 'Application', opened: bfAt(0), daysInStage: 0, req: null });
+  bfModalClose(); showToast('Application started for ' + c.name);
+  _bfv.f.cLine = 'all'; _bfv.f.cStg = 'all'; _bfv.f.cStall = '0';
+  if (_bfv.tier === 'agent') bfGo('cases'); else bfRender();
+}
+
+/* ── Dashboard Customize: one button on every dashboard, including the new boxes ── */
+var BF_BOXOPT = {
+  agent: [['what-to-do-today', 'What to do today'], ['applications', 'Applications'], ['policies', 'Policies'], ['households', 'Households']],
+  agency: [['what-to-do-today', 'What to do today'], ['team', 'Team'], ['cases', 'Cases']],
+  bws: [['what-to-do-today', 'What to do today'], ['agencies', 'Agencies'], ['pipeline-by-agency', 'Pipeline by agency']]
+};
+function bfBoxOpts(t) {
+  var hide = bfDashState()[t] || [];
+  return BF_BOXOPT[t].map(function(o){ return '<label class="bfd-opt"><input type="checkbox"' + (hide.indexOf(o[0]) < 0 ? ' checked' : '') + ' onchange="bfDashToggle(\'' + o[0] + '\')"><span>' + o[1] + '</span></label>'; }).join('');
+}
+['agent', 'agency', 'bws'].forEach(function(t) {
+  var prev = BF_PAGES[t + ':dashboard'];
+  BF_PAGES[t + ':dashboard'] = function() {
+    var h = prev(), open = !!_bfv.dashOpen, MK = '<!--bf-head-end-->';
+    if (t !== 'agent') {
+      if (!open) return h;
+      if (h.indexOf('<div class="bfd-grid">') > -1) return h.replace('<div class="bfd-grid">', '<div class="bfd-grid">' + bfBoxOpts(t));
+      return h.replace(MK, MK + '<div class="bfd-panel"><div class="bfd-ph"><b>Show or hide cards</b>' + bfDashBtns() + '</div><div class="bfd-grid">' + bfBoxOpts(t) + '</div></div>');
+    }
+    h = h.replace(/(onclick="bfDashFull\(\)">(?:Show|Hide) full dashboard<\/button><\/span>)/, '$1<button class="bfx-btn" ' + bfOc('bfDashPanel') + '>' + (open ? 'Close' : 'Customize') + '</button>');
+    var cut = h.indexOf('<!--bf-trk-end-->'), extra = '';
+    if (cut > -1 && _bfv.f.dFull === '1') {
+      var pre = h.slice(0, cut + 17), rest = h.slice(cut + 17), alert = '';
+      bfSplitTop(rest).forEach(function(b){ if (b.div && /bfst-alert/.test(b.html.slice(0, 60))) { alert = b.html; rest = rest.replace(b.html, ''); } });
+      var w = bfDashWrap('agent', MK + rest), blocks = bfSplitTop(w.slice(MK.length)), keep = [];
+      blocks.forEach(function(b) { if (b.div && /bfd-panel/.test(b.html.slice(0, 40))) { var m = /<div class="bfd-grid">([\s\S]*?)<\/div>/.exec(b.html); extra = m ? m[1] : ''; } else if (!(b.div && /bfd-bar/.test(b.html.slice(0, 40)))) keep.push(b.html); });
+      var body = keep.join(''), k = bfAfterKpis(body);
+      if (alert) body = k < 0 ? alert + body : body.slice(0, k) + alert + body.slice(k);
+      h = pre + body;
+    }
+    if (open) {
+      var panel = '<div class="bfd-panel"><div class="bfd-ph"><b>Show or hide cards</b>' + bfDashBtns() + '</div><div class="bfd-grid">' + bfBoxOpts('agent') + extra + '</div></div>';
+      h = h.replace(MK, MK + panel);
+    }
+    return h;
+  };
+});
+/* ── Messages: internal chat between agents, agency managers and the Brookfield Home Office ── */
+BF_ICONS.chat = '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>';
+['agent', 'agency', 'bws'].forEach(function(t) { BF_NAV[t].push(['chat', 'Messages', 'chat', 'Messages']); });
+['agent', 'agency', 'bws'].forEach(function(t) { BF_GROUPS[t][0][1].push('chat'); });
+var BF_HQ = { id: 'hq', name: 'Brookfield Home Office', sub: 'Home office' };
+var BF_CH = { th: {}, rd: {}, loaded: false };
+function bfChLoad() {
+  if (BF_CH.loaded) return; BF_CH.loaded = true;
+  try { var j = JSON.parse(localStorage.getItem('bf2_chat') || 'null'); if (j) { BF_CH.th = j.th || {}; BF_CH.rd = j.rd || {}; } } catch (e) {}
+}
+function bfChSave() { try { localStorage.setItem('bf2_chat', JSON.stringify({ th: BF_CH.th, rd: BF_CH.rd })); } catch (e) {} }
+function bfChMe() {
+  var t = _bfv.tier;
+  if (t === 'agent') return { id: _bfv.agent, name: bfAgent(_bfv.agent).name, sub: 'Agent' };
+  if (t === 'agency') return { id: 'm:' + _bfv.agency, name: BF_MANAGERS[_bfv.agency] || 'Agency Manager', sub: 'Agency manager' };
+  return BF_HQ;
+}
+function bfChContacts() {
+  var t = _bfv.tier, me = bfChMe(), out = [];
+  if (t === 'agent') {
+    var ag = bfAgent(me.id).ag;
+    out.push({ id: 'm:' + ag, name: BF_MANAGERS[ag] || 'Agency Manager', sub: 'Agency manager' });
+    BF_AGENTS.filter(function(a){ return a.ag === ag && a.id !== me.id; }).slice(0, 3).forEach(function(a){ out.push({ id: a.id, name: a.name, sub: 'Agent' }); });
+    out.push(BF_HQ);
+  } else if (t === 'agency') {
+    BF_AGENTS.filter(function(a){ return a.ag === _bfv.agency; }).forEach(function(a){ out.push({ id: a.id, name: a.name, sub: 'Agent' }); });
+    out.push(BF_HQ);
+  } else {
+    BF_AGENCIES.forEach(function(a){ out.push({ id: 'm:' + a.id, name: BF_MANAGERS[a.id] || 'Manager', sub: a.name }); });
+  }
+  return out;
+}
+function bfChWho(id) {
+  if (id === 'hq') return BF_HQ;
+  if (id.indexOf('m:') === 0) return { id: id, name: BF_MANAGERS[id.slice(2)] || 'Agency Manager', sub: 'Agency manager' };
+  var a = bfAgent(id); return { id: id, name: a.name, sub: 'Agent' };
+}
+function bfChKey(a, b) { return [a, b].sort().join('~'); }
+function bfChHash(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 9973; return h; }
+function bfChSeed(a, b) {
+  var kind = function(x){ return x === 'hq' ? 'hq' : (x.indexOf('m:') === 0 ? 'm' : 'a'); }, ka = kind(a), kb = kind(b), key = bfChKey(a, b), v = bfChHash(key);
+  var day = function(n){ return BF_T - n * BF_DAY; };
+  var ms = ka + kb, pick = function(arr){ return arr[v % arr.length]; };
+  var mgr = ka === 'm' ? a : (kb === 'm' ? b : null), agt = ka === 'a' ? a : (kb === 'a' ? b : null), hq = ka === 'hq' || kb === 'hq';
+  if (mgr && agt) return { u: agt, m: [
+    { f: mgr, t: pick(['A few of your opportunities have not moved in a while. Can you review the quiet ones this week?', 'Please look at the cases waiting on missing requirements. A couple are close to the stall limit.']), at: day(4) },
+    { f: agt, t: pick(['On it. I have calls booked for Thursday.', 'Will do. I will update the notes once I reach them.']), at: day(3) },
+    { f: mgr, t: 'Thanks. Let me know if you need a hand with any of them.', at: day(1) }] };
+  if (mgr && hq) return { u: mgr, m: [
+    { f: 'hq', t: 'Persistency is trending down at a couple of agencies. Could you look at your lapse list this week?', at: day(5) },
+    { f: mgr, t: 'Will do. I will go through it with the team on Monday.', at: day(4) },
+    { f: 'hq', t: 'Appreciated. Annuity Rate Watch also posted updated rates today.', at: day(1) }] };
+  if (agt && hq) return { u: null, m: [
+    { f: 'hq', t: 'Reminder: updated rates and caps were posted from Annuity Rate Watch. Please refresh any open quotes.', at: day(6) },
+    { f: agt, t: 'Thanks, I will refresh my quotes today.', at: day(5) }] };
+  return { u: null, m: [
+    { f: a, t: pick(['Do you have a Medicare Advantage quote template you like?', 'Have you seen the new Medigap rates from Evergreen?']), at: day(7) },
+    { f: b, t: pick(['Yes, sending it over now.', 'I did. They are a little lower for the 65 to 69 group.']), at: day(6) }] };
+}
+function bfChThread(a, b) {
+  bfChLoad(); var k = bfChKey(a, b);
+  if (!BF_CH.th[k]) BF_CH.th[k] = bfChSeed(a, b);
+  return BF_CH.th[k];
+}
+function bfChReadN(viewer, other) {
+  var th = bfChThread(viewer, other), k = viewer + '|' + bfChKey(viewer, other), v = BF_CH.rd[k];
+  if (v != null) return v;
+  return th.u === viewer ? Math.max(0, th.m.length - 1) : th.m.length;
+}
+function bfChUnreadFor(viewer, other) {
+  var th = bfChThread(viewer, other), n = bfChReadN(viewer, other);
+  return th.m.slice(n).filter(function(x){ return x.f !== viewer; }).length;
+}
+function bfChUnread() { var me = bfChMe(); return bfChContacts().reduce(function(s, c){ return s + bfChUnreadFor(me.id, c.id); }, 0); }
+function bfChLast(me, c) { var m = bfChThread(me.id, c.id).m; return m[m.length - 1] || null; }
+function bfChDate(ts) { var d = new Date(ts); return ('0' + (d.getMonth() + 1)).slice(-2) + '/' + ('0' + d.getDate()).slice(-2) + '/' + d.getFullYear(); }
+function bfChOpen(id) {
+  var me = bfChMe(); _bfv.f.chatWith = id; BF_CH.rd[me.id + '|' + bfChKey(me.id, id)] = bfChThread(me.id, id).m.length; bfChSave(); bfRender();
+}
+function bfChSend() {
+  var me = bfChMe(), to = _bfv.f.chatWith, inp = bfEl('bf-chat-in'), txt = inp ? String(inp.value || '').trim() : '';
+  if (!to || !txt) return;
+  var th = bfChThread(me.id, to); th.m.push({ f: me.id, t: txt, at: Date.now() });
+  BF_CH.rd[me.id + '|' + bfChKey(me.id, to)] = th.m.length; bfChSave(); if (inp) inp.value = ''; bfRender();
+}
+function bfChEmoji() { var inp = bfEl('bf-chat-in'); if (inp) { inp.value = (inp.value || '') + '\u{1F642}'; try { inp.focus(); } catch (e) {} } }
+function bfChSoon(what) { showToast(what + ' is not part of this demo'); }
+function bfChNew() {
+  var me = bfChMe(), opts = bfChContacts().map(function(c){ return [c.id, c.name + ' (' + c.sub + ')']; });
+  bfModal('New message', bfField('To', bfSelect('bf-chn-to', opts)) + bfField('Message', '<textarea id="bf-chn-t" rows="3" ' + BF_INP + ' placeholder="Write a message"></textarea>'), 'Send', 'bfChNewDo()');
+}
+function bfChNewDo() {
+  var me = bfChMe(), to = bfV('bf-chn-to'), txt = String(bfV('bf-chn-t') || '').trim();
+  if (!to) return; if (!txt) { showToast('Write a message first'); return; }
+  var th = bfChThread(me.id, to); th.m.push({ f: me.id, t: txt, at: Date.now() });
+  BF_CH.rd[me.id + '|' + bfChKey(me.id, to)] = th.m.length; bfChSave(); bfModalClose(); _bfv.f.chatWith = to; bfRender();
+}
+function bfChDay(ts) {
+  var d = new Date(ts); d.setHours(0, 0, 0, 0); var diff = Math.round((BF_T - d.getTime()) / BF_DAY);
+  return diff <= 0 ? 'Today' : (diff === 1 ? 'Yesterday' : bfChDate(ts));
+}
+function bfChFilter(v) {
+  var n = bfEl('bf-chat-list'); if (!n || !n.children) return; v = String(v || '').toLowerCase();
+  [].forEach.call(n.children, function(c){ c.style.display = !v || (c.getAttribute('data-n') || '').toLowerCase().indexOf(v) > -1 ? '' : 'none'; });
+}
+var BF_CH_IC = {
+  smile: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>',
+  clip: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>',
+  send: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>'
+};
+function bfChatPage() {
+  var me = bfChMe(), cons = bfChContacts(), cur = _bfv.f.chatWith, t = _bfv.tier;
+  cons.sort(function(a, b){ var x = bfChLast(me, a), y = bfChLast(me, b); return (y ? y.at : 0) - (x ? x.at : 0); });
+  if (!cons.some(function(c){ return c.id === cur; })) { cur = cons[0].id; _bfv.f.chatWith = cur; }
+  var who = bfChWho(cur), th = bfChThread(me.id, cur);
+  BF_CH.rd[me.id + '|' + bfChKey(me.id, cur)] = th.m.length;
+  var list = cons.map(function(c) {
+    var l = bfChLast(me, c), un = c.id === cur ? 0 : bfChUnreadFor(me.id, c.id);
+    return '<button type="button" data-n="' + bfEsc(c.name) + '" class="bfm-it' + (c.id === cur ? ' on' : '') + (un ? ' unread' : '') + '" ' + bfOc('bfChOpen', c.id) + '>' + bfAv(c.name, 38) + '<div class="bfm-ib2"><div class="bfm-r1"><b>' + bfEsc(c.name) + '</b><span>' + (l ? bfChDay(l.at) : '') + '</span></div><div class="bfm-r2"><span>' + (l ? (l.f === me.id ? 'You: ' : '') + bfEsc(l.t) : 'No messages yet') + '</span>' + (un ? '<i>' + un + '</i>' : '') + '</div></div></button>';
+  }).join('');
+  var msgs = '', lastDay = '';
+  th.m.forEach(function(m) {
+    var mine = m.f === me.id, w = bfChWho(m.f), day = bfChDay(m.at);
+    if (day !== lastDay) { msgs += '<div class="bfm-day"><span>' + day + '</span></div>'; lastDay = day; }
+    msgs += '<div class="bfm-msg' + (mine ? ' mine' : '') + '">' + (mine ? '' : bfAv(w.name, 30)) + '<div class="bfm-b">' + bfEsc(m.t) + '</div></div>';
+  });
+  if (!th.m.length) msgs = '<div class="bfm-empty">No messages yet. Say hello to ' + bfEsc(who.name) + '.</div>';
+  if (typeof setTimeout === 'function') setTimeout(function(){ var el = bfEl('bf-chat-msgs'); if (el) el.scrollTop = el.scrollHeight; try { bfChSave(); bfRefreshNavBadges(); } catch (e) {} }, 0);
+  var sub = t === 'agent' ? 'Your manager, teammates and the Home Office, in one place.' : (t === 'agency' ? 'Your agents and the Home Office, in one place.' : 'Conversations with the agency managers across the network.');
+  var role = bfEsc(who.sub || '') + (who.id === 'hq' ? '' : (who.id.indexOf('m:') === 0 && t !== 'bws' ? ' · ' + bfEsc(bfAgency(who.id.slice(2)).name) : ''));
+  return '<div class="bfm bfm-full"><div class="bfm-l" id="bfm-l" style="width:' + bfChW() + 'px"><div class="bfm-lh"><h2>Messages</h2><button type="button" class="bfm-plus" aria-label="New message" onclick="bfChNew()">+</button></div><div class="bfm-search"><input type="search" placeholder="Search people" aria-label="Search people" oninput="bfChFilter(this.value)"></div><div class="bfm-list" id="bf-chat-list">' + list + '</div></div><div class="bfm-rs" title="Drag to resize" onmousedown="bfRsStart(event)"></div>' +
+    '<div class="bfm-main"><div class="bfm-mh">' + bfAv(who.name, 36) + '<div><b>' + bfEsc(who.name) + '</b><span>' + role + '</span></div></div><div class="bfm-msgs" id="bf-chat-msgs">' + msgs + '</div>' +
+    '<div class="bfm-comp"><input id="bf-chat-in" class="bfm-in" placeholder="Write a message" aria-label="Message" onkeydown="if(event.key===\'Enter\'){bfChSend();}"><button type="button" class="bfm-icon" aria-label="Emoji" onclick="bfChEmoji()">' + BF_CH_IC.smile + '</button><button type="button" class="bfm-icon" aria-label="Attach a file" onclick="bfChSoon(\'Attaching files\')">' + BF_CH_IC.clip + '</button><button type="button" class="bfm-icon" aria-label="Voice message" onclick="bfChSoon(\'Voice messages\')">' + BF_CH_IC.mic + '</button><button type="button" class="bfx-btn pri bfm-send" onclick="bfChSend()">' + BF_CH_IC.send + 'Send</button></div></div></div>';
+}
+function bfRefreshNavBadges() { var n = bfEl('bf-nav'); if (n) bfRenderNav(); }
+['agent', 'agency', 'bws'].forEach(function(t) { BF_PAGES[t + ':chat'] = bfChatPage; });
+(function() {
+  var c0 = bfNavCounts;
+  bfNavCounts = function() { var n = c0(); try { n.chat = bfChUnread(); } catch (e) {} return n; };
+})();
+
+/* ── Resizable columns: Messages list width and every table column ── */
+function bfChW() { var w = 320; try { w = parseInt(localStorage.getItem('bf2_chatw'), 10) || 320; } catch (e) {} return Math.max(240, Math.min(560, w)); }
+function bfRsStart(ev) {
+  var l = bfEl('bfm-l'); if (!l || !document.addEventListener) return; ev.preventDefault();
+  var x0 = ev.clientX, w0 = l.offsetWidth;
+  function mv(e) { var w = Math.max(240, Math.min(560, w0 + e.clientX - x0)); l.style.width = w + 'px'; }
+  function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); document.body.style.userSelect = ''; try { localStorage.setItem('bf2_chatw', String(l.offsetWidth)); } catch (e) {} }
+  document.body.style.userSelect = 'none'; document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+}
+function bfColKey(tb, i) { var n = 0, all = document.querySelectorAll('#bf-root table.bfx-tbl'); for (var k = 0; k < all.length; k++) if (all[k] === tb) { n = k; break; } return _bfv.tier + ':' + _bfv.page + ':' + (_bfv.f.oView || '') + ':' + n; }
+function bfColStore(key, arr) { var j = {}; try { j = JSON.parse(localStorage.getItem('bf2_colw') || '{}') || {}; } catch (e) {} if (arr) { j[key] = arr; try { localStorage.setItem('bf2_colw', JSON.stringify(j)); } catch (e) {} } return j[key]; }
+function bfColApply(tb, ws) { var th = tb.querySelectorAll('thead th'); if (!th.length || th.length !== ws.length) return; tb.style.tableLayout = 'fixed'; var sum = 0; ws.forEach(function(w, i){ th[i].style.width = w + 'px'; sum += w; }); tb.style.width = sum + 'px'; tb.style.minWidth = '100%'; }
+function bfColsInit() {
+  if (typeof document === 'undefined' || !document.querySelectorAll) return;
+  var all = document.querySelectorAll('#bf-root table.bfx-tbl');
+  [].forEach.call(all, function(tb) {
+    var th = tb.querySelectorAll('thead th'); if (th.length < 2 || tb.getAttribute('data-rz')) return; tb.setAttribute('data-rz', '1');
+    var key = bfColKey(tb), sv = bfColStore(key); if (sv) bfColApply(tb, sv);
+    [].forEach.call(th, function(h, i) {
+      if (i === th.length - 1 && th.length > 2 && false) return;
+      if (getComputedStyle(h).position === 'static') h.style.position = 'relative';
+      var g = document.createElement('span'); g.className = 'bf-rz'; g.title = 'Drag to resize';
+      g.addEventListener('click', function(e){ e.stopPropagation(); });
+      g.addEventListener('mousedown', function(e) {
+        e.preventDefault(); e.stopPropagation();
+        var cells = [].map.call(tb.querySelectorAll('thead th'), function(c){ return c.getBoundingClientRect().width; });
+        bfColApply(tb, cells);
+        var x0 = e.clientX, w0 = cells[i];
+        function mv(ev) { cells[i] = Math.max(48, w0 + ev.clientX - x0); bfColApply(tb, cells); }
+        function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); document.body.style.userSelect = ''; bfColStore(key, cells); }
+        document.body.style.userSelect = 'none'; document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+      });
+      h.appendChild(g);
+    });
+  });
+}
+(function() { var r0 = bfRender; bfRender = function() { r0.apply(this, arguments); try { bfColsInit(); } catch (e) {} }; })();
+try {
+  var _bfChCss = document.createElement('style'); _bfChCss.id = 'bf-v2-chat';
+  _bfChCss.textContent = '.bfm-rs{width:6px;margin-left:-3px;flex:none;cursor:col-resize;position:relative;z-index:2}.bfm-rs:hover,.bfm-rs:active{background:#157a5b33}.bf-rz{position:absolute;top:0;right:-3px;bottom:0;width:8px;cursor:col-resize;z-index:3}.bf-rz:hover,.bf-rz:active{background:#157a5b44}.bfx-tbl th{overflow:visible}#main-content:has(.bfm-full){padding:0!important;overflow:hidden!important}#bf-root:has(.bfm-full){padding:0!important;max-width:none!important}.bfm-full{margin:0;height:calc(100vh - 60px);min-height:420px;border-radius:0;border:0;background:#fff}.bfm-lh{display:flex;align-items:center;justify-content:space-between;padding:18px 16px 6px}.bfm-lh h2{margin:0;font-size:19px;color:#0f172a}.bfm-plus{width:32px;height:32px;border:0;border-radius:8px;background:#157a5b;color:#fff;font-size:22px;line-height:1;cursor:pointer}.bfm{display:flex;padding:0!important;overflow:hidden!important}.bfm-l{width:320px;flex:none;border-right:1px solid #e7e1d0;display:flex;flex-direction:column;min-width:0}.bfm-search{padding:12px}.bfm-search input{width:100%;box-sizing:border-box;border:1px solid #d8d2c2;border-radius:9px;padding:8px 12px;font-size:13px;font-family:var(--font);background:#faf7ef}.bfm-search input:focus{outline:none;border-color:#157a5b;background:#fff}.bfm-list{overflow:auto;flex:1}' +
+    '.bfm-it{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:0;border-bottom:1px solid #f1ede2;border-left:3px solid transparent;background:none;padding:16px 16px 16px 13px;cursor:pointer;font-family:var(--font)}.bfm-it:hover{background:#faf7ef}.bfm-it.on{background:#f4f1e6;border-left-color:#3a3328}.bfm-it .bf-av,.bfm-it>span:first-child{background:#ebe6d6!important;color:#3a3328!important}.bfm-ib2{flex:1;min-width:0}.bfm-r1,.bfm-r2{display:flex;justify-content:space-between;gap:8px;align-items:center}.bfm-r1 b{font-size:13.5px;font-weight:600;color:#3a3328;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bfm-it.unread .bfm-r1 b,.bfm-it.unread .bfm-r2 span{font-weight:700;color:#3a3328}.bfm-r1 span{font-size:12px;color:#8a8372;flex:none}.bfm-r2{margin-top:5px}.bfm-r2 span{font-size:12.5px;color:#7a7364;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bfm-r2 i{font-style:normal;flex:none;min-width:18px;height:18px;border-radius:9px;background:#157a5b;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px}' +
+    '.bfm-main{flex:1;min-width:0;display:flex;flex-direction:column}.bfm-mh{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid #e7e1d0}.bfm-mh b{display:block;font-size:14.5px;color:#3a3328}.bfm-mh span{display:block;font-size:12.5px;color:#5c5546;margin-top:1px}.bfm-msgs{flex:1;overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:8px;background:#f0f4f6}' +
+    '.bfm-day{display:flex;justify-content:center;margin:10px 0 4px}.bfm-day span{font-size:11.5px;color:#5c5546;background:#f0ece0;border-radius:999px;padding:3px 10px}.bfm-msg{display:flex;align-items:flex-end;gap:9px;max-width:72%;min-width:0}.bfm-msg>span{flex:none}.bfm-msg.mine{align-self:flex-end}.bfm-b{min-width:0;background:#f0ece0;color:#3a3328;border-radius:14px 14px 14px 4px;padding:9px 13px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}.bfm-msg.mine .bfm-b{background:#157a5b;color:#fff;border-radius:14px 14px 4px 14px}.bfm-empty{margin:auto;color:#5c5546;font-size:13.5px}' +
+    '.bfm-comp{display:flex;align-items:center;gap:6px;padding:12px 16px;border-top:1px solid #e7e1d0;background:#fff}.bfm-in{flex:1;min-width:0;border:1px solid #d8d2c2;border-radius:10px;padding:10px 14px;font-size:14px;font-family:var(--font);background:#faf7ef}.bfm-in:focus{outline:none;border-color:#157a5b;background:#fff}.bfm-icon{width:36px;height:36px;border:0;border-radius:9px;background:none;color:#5c5546;cursor:pointer;display:flex;align-items:center;justify-content:center}.bfm-icon:hover{background:#f0ece0;color:#3a3328}.bfm-send{display:inline-flex;align-items:center;gap:6px;margin-left:4px}@media(max-width:900px){.bfm-l{width:220px}.bfm-msg{max-width:90%}}';
+  document.head.appendChild(_bfChCss);
 } catch (e) {}
 function bfV2Boot() { bfV2Scale(); if (!BF_V2.entry) bfShowPicker(); }
 
