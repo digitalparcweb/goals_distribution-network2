@@ -30504,7 +30504,7 @@ function bfTopAgents() { var S = bfScope(); return bfTopKpiSet(['Agents', S.agen
 function bfTopGeneral() { var S = bfScope(); return bfTopKpiSet(['Placed Premium', bfMoneyK(bfPlaced(S.policies, 365)), 'This year'], ['Active Policies', bfCount(S.policies, function(p){ return p.status === 'Active'; }), 'In force'], ['Open Opportunities', bfCount(S.opps, bfOppOpen), 'Being worked'], ['Households', S.clients.length, 'In view']); }
 function bfTopAdmin() { var S = bfScope(); return bfTopKpiSet(['People', S.agents.length, _bfv.tier === 'bws' ? 'Across Brookfield' : 'In view'], ['Agencies', _bfv.tier === 'bws' ? BF_AGENCIES.length : 1, _bfv.tier === 'bws' ? 'In the network' : 'Yours'], ['Households', S.clients.length, 'In view'], ['Open Opportunities', bfCount(S.opps, bfOppOpen), 'Being worked']); }
 ['agent', 'agency', 'bws'].forEach(function(t){ BF_TOPKPI[t + ':opps'] = bfTopOpps; BF_TOPKPI[t + ':reports'] = bfTopGeneral; BF_TOPKPI[t + ':rules'] = bfTopAdmin; BF_TOPKPI[t + ':import'] = bfTopAdmin; BF_TOPKPI[t + ':settings'] = bfTopAdmin; });
-BF_TOPKPI['agent:clients'] = bfTopHouse; BF_TOPKPI['agent:policies'] = bfTopPols; BF_TOPKPI['agent:acts'] = bfTopActs; BF_TOPKPI['agency:agents'] = bfTopAgents; BF_TOPKPI['bws:sales'] = bfTopGeneral;
+BF_TOPKPI['agent:clients'] = bfTopHouse; BF_TOPKPI['agent:policies'] = bfTopPols; BF_TOPKPI['agent:acts'] = bfTopActs; BF_TOPKPI['agency:agents'] = bfTopAgents; 
 function bfRender() {
   var root = bfEl('bf-root'); if (!root) return;
   var fn = BF_PAGES[_bfv.tier + ':' + _bfv.page];
