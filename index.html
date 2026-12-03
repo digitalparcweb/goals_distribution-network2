@@ -37594,7 +37594,8 @@ if (typeof document !== 'undefined' && document.head && document.createElement) 
    Nothing is removed or renamed: every page is still reachable.
    ═══════════════════════════════════════════════════════════════════════════ */
 var BF_V2 = { entry: false, intro: {}, seen: false };
-try { BF_V2.entry = (location.hash || '').length > 1 || /[?&]bf[a-z]+=/.test(location.search || ''); } catch (e) {}
+/* every fresh open of the link starts at the demo picker; a reload in the same tab after picking carries on */
+try { BF_V2.entry = sessionStorage.getItem('bf2_picked') === '1'; } catch (e) { BF_V2.entry = false; }
 if (_bfv.f.dFull == null) _bfv.f.dFull = '0';
 var BF_GROUPS = {
   agent:  [['Today', ['dashboard', 'inbox']], ['Clients', ['clients', 'opps']], ['Sell', ['desk', 'cases', 'policies']], ['Track', ['goals', 'earn', 'reports']], ['More', ['acts', 'subs', 'rules', 'docs']]],
@@ -37624,12 +37625,15 @@ function bfNavLayout(t) {
   var out = [pinned];
   (sv.g || []).forEach(function(nm){ if (byName[nm]) { out.push(byName[nm]); delete byName[nm]; } });
   rest.forEach(function(g){ if (byName[g[0]]) out.push(g); });
+  var fixed = {}, placed = {};
+  pinned[1].forEach(function(id){ fixed[id] = 1; });
+  out.forEach(function(g, i) { if (i > 0 && sv.i && sv.i[g[0]]) sv.i[g[0]].forEach(function(id){ if (items[id] && !fixed[id]) placed[id] = 1; }); });
+  var seen = {};
   out.forEach(function(g, i) {
-    var order = i > 0 && sv.i && sv.i[g[0]];
-    if (!order) return;
-    var ids = [], left = g[1].slice();
-    order.forEach(function(id){ var k = left.indexOf(id); if (k > -1) { ids.push(id); left.splice(k, 1); } });
-    g[1] = ids.concat(left);
+    if (i === 0) return;
+    var saved = (sv.i && sv.i[g[0]] || []).filter(function(id){ if (!items[id] || fixed[id] || seen[id]) return false; seen[id] = 1; return true; });
+    var dflt = g[1].filter(function(id){ return !placed[id] && !seen[id] && (seen[id] = 1); });
+    g[1] = saved.concat(dflt);
   });
   return { items: items, groups: out };
 }
@@ -37655,7 +37659,56 @@ function bfNavMoveItem(name, id, d) {
   var x = g[1][k]; g[1][k] = g[1][k + d]; g[1][k + d] = x;
   bfNavStore(t, lay); bfRenderNav();
 }
+/* drag and drop: sections by their handle, items between sections; the first section stays fixed */
+function bfNavDropGroup(name, target, after) {
+  var t = _bfv.tier, lay = bfNavLayout(t), g = lay.groups, from = -1, to = -1;
+  g.forEach(function(x, i){ if (x[0] === name) from = i; if (x[0] === target) to = i; });
+  if (from < 1 || to < 0 || from === to) return false;
+  var moved = g.splice(from, 1)[0]; to = -1;
+  g.forEach(function(x, i){ if (x[0] === target) to = i; });
+  var at = to + (after ? 1 : 0); if (at < 1) at = 1;
+  g.splice(at, 0, moved);
+  bfNavStore(t, lay); return true;
+}
+function bfNavDropItem(id, group, beforeId, after) {
+  var t = _bfv.tier, lay = bfNavLayout(t), dst = null;
+  lay.groups.forEach(function(x, i){ if (i > 0 && x[0] === group) dst = x; });
+  if (!dst || !lay.items[id] || lay.groups[0][1].indexOf(id) > -1) return false;
+  lay.groups.forEach(function(x){ var k = x[1].indexOf(id); if (k > -1) x[1].splice(k, 1); });
+  var at = beforeId ? dst[1].indexOf(beforeId) : 0;
+  if (at < 0) at = 0; else if (beforeId && after) at += 1;
+  dst[1].splice(at, 0, id);
+  bfNavStore(t, lay); return true;
+}
+function bfDnStart(e, kind, key) {
+  BF_V2.dn = { k: kind, key: key };
+  try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', key); } catch (x) {}
+  var el = e.currentTarget; if (el && el.classList) setTimeout(function(){ el.classList.add('dragging'); }, 0);
+}
+function bfDnClear() { var n = bfEl('bf-nav'); if (!n || !n.querySelectorAll) return; [].forEach.call(n.querySelectorAll('.dn-top,.dn-bot,.dn-in,.dragging'), function(x){ x.classList.remove('dn-top', 'dn-bot', 'dn-in', 'dragging'); }); }
+function bfDnOver(e, kind, key, group) {
+  var d = BF_V2.dn; if (!d) return;
+  var ok = d.k === 'g' ? kind === 'g' : (kind === 'i' || kind === 'g');
+  if (kind === 'g' && d.k === 'i' && e.currentTarget.getAttribute('data-fixed') === '1') ok = false;
+  if (kind === 'i' && e.currentTarget.getAttribute('data-fixed') === '1') ok = false;
+  if (!ok) return;
+  e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (x) {}
+  var r = e.currentTarget.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+  bfDnClear();
+  e.currentTarget.classList.add(d.k === 'i' && kind === 'g' ? 'dn-in' : (after ? 'dn-bot' : 'dn-top'));
+}
+function bfDnDrop(e, kind, key, group) {
+  var d = BF_V2.dn; if (!d) return;
+  e.preventDefault();
+  var r = e.currentTarget.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2, done = false;
+  if (d.k === 'g' && kind === 'g') done = bfNavDropGroup(d.key, key, after);
+  else if (d.k === 'i' && kind === 'i') done = bfNavDropItem(d.key, group, key, after);
+  else if (d.k === 'i' && kind === 'g') done = bfNavDropItem(d.key, key, null, false);
+  BF_V2.dn = null; bfDnClear(); if (done) bfRenderNav();
+}
+function bfDnEnd() { BF_V2.dn = null; bfDnClear(); }
 function bfNavReset() { delete BF_NAVORD[_bfv.tier]; bfNavSave(); bfRenderNav(); }
+var BF_GRIP = '<svg class="bf-grip" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 function bfNavArrows(up, down, onUp, onDown) {
   var ic = function(d){ return '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="' + d + '"/></svg>'; };
   return '<span class="bf-mv"><button type="button" class="bf-mvb" aria-label="Move up"' + (up ? ' onclick="' + onUp + '"' : ' disabled') + '>' + ic('6 15 12 9 18 15') + '</button><button type="button" class="bf-mvb" aria-label="Move down"' + (down ? ' onclick="' + onDown + '"' : ' disabled') + '>' + ic('6 9 12 15 18 9') + '</button></span>';
@@ -37666,16 +37719,16 @@ bfRenderNav = function() {
   if (_bfv.f.navEdit === '1' && BF_V2.editTier !== t) _bfv.f.navEdit = '0';
   var edit = _bfv.f.navEdit === '1';
   var html = '<button type="button" class="bf-switch" onclick="bfShowPicker()" title="Go back and choose another demo view"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg><span>Switch view</span><i>Demo</i></button>';
-  if (edit) html += '<div class="bf-editbar"><b>Editing menu</b><span>Use the arrows to reorder.</span><div><button type="button" class="bf-eb-done" onclick="bfNavEdit(false)">Done</button><button type="button" class="bf-eb-reset" onclick="bfNavReset()">Reset</button></div></div>';
+  if (edit) html += '<div class="bf-editbar"><b>Editing menu</b><span>Drag a section or an item to move it.</span><div><button type="button" class="bf-eb-done" onclick="bfNavEdit(false)">Done</button><button type="button" class="bf-eb-reset" onclick="bfNavReset()">Reset</button></div></div>';
   groups.forEach(function(g, gi) {
     var more = g[0] === 'More', has = g[1].indexOf(_bfv.page) > -1, open = edit || !more || has || _bfv.f.navMore === '1';
     var head;
-    if (edit) head = '<div class="bf-grp-h edit"><span>' + g[0] + (gi === 0 ? ' <em>fixed</em>' : '') + '</span>' + (gi === 0 ? '' : bfNavArrows(gi > 1, gi < groups.length - 1, "bfNavMoveGroup('" + g[0] + "',-1)", "bfNavMoveGroup('" + g[0] + "',1)")) + '</div>';
+    if (edit) head = '<div class="bf-grp-h edit' + (gi === 0 ? ' fixed' : '') + '"' + (gi === 0 ? ' data-fixed="1"' : ' draggable="true" ondragstart="bfDnStart(event,\'g\',\'' + g[0] + '\')" ondragend="bfDnEnd()"') + ' ondragover="bfDnOver(event,\'g\',\'' + g[0] + '\')" ondrop="bfDnDrop(event,\'g\',\'' + g[0] + '\')" ondragleave="bfDnClear()">' + (gi === 0 ? '' : BF_GRIP) + '<span>' + g[0] + (gi === 0 ? ' <em>fixed</em>' : '') + '</span></div>';
     else head = more ? '<button type="button" class="bf-grp-h more" onclick="bfNavMore()"><span>More</span><b>' + (open ? '&minus;' : '+') + '</b></button>' : '<div class="bf-grp-h">' + g[0] + '</div>';
     html += '<div class="bf-grp">' + head;
     if (open) g[1].forEach(function(id, ii) {
       var n = items[id], ic = '<svg class="sb-icon-svg" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + BF_ICONS[n[2]] + '</svg><span class="sb-label">' + n[1] + '</span>';
-      if (edit) html += '<div class="sb-item bf-item edit">' + ic + (gi === 0 ? '' : bfNavArrows(ii > 0, ii < g[1].length - 1, "bfNavMoveItem('" + g[0] + "','" + id + "',-1)", "bfNavMoveItem('" + g[0] + "','" + id + "',1)")) + '</div>';
+      if (edit) html += '<div class="sb-item bf-item edit' + (gi === 0 ? ' fixed' : '') + '"' + (gi === 0 ? ' data-fixed="1"' : ' draggable="true" ondragstart="bfDnStart(event,\'i\',\'' + id + '\')" ondragend="bfDnEnd()"') + ' ondragover="bfDnOver(event,\'i\',\'' + id + '\',\'' + g[0] + '\')" ondrop="bfDnDrop(event,\'i\',\'' + id + '\',\'' + g[0] + '\')" ondragleave="bfDnClear()">' + (gi === 0 ? '' : BF_GRIP) + ic + '</div>';
       else html += '<button class="sb-item bf-item' + (_bfv.page === id ? ' active' : '') + '" ' + bfOc('bfNavGo', id) + '>' + ic + (cnt[id] > 0 ? '<span class="bf-cnt">' + cnt[id] + '</span>' : '') + '</button>';
     });
     html += '</div>';
@@ -37683,7 +37736,7 @@ bfRenderNav = function() {
   if (!edit) html += '<button type="button" class="bf-editlink" onclick="bfNavEdit(true)">Edit menu</button>';
   box.innerHTML = html;
 };
-var _bfNavCssTxt = '.bf-editlink{display:block;margin:14px 12px 4px;padding:6px 8px;background:none;border:0;color:#5c5546;font-size:12px;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.bf-editlink:hover{color:#0f6a50}.bf-editbar{margin:10px 8px 6px;padding:10px;border:1px solid #d8d2c2;border-radius:8px;background:#faf7ef;font-size:12px;color:#4a4336}.bf-editbar b{display:block;font-size:13px;color:#3a3328}.bf-editbar span{display:block;margin:2px 0 8px}.bf-editbar div{display:flex;gap:8px}.bf-editbar button{font-size:12px;padding:5px 12px;border-radius:6px;cursor:pointer;border:1px solid #d8d2c2;background:#fff;color:#3a3328}.bf-editbar .bf-eb-done{background:#157a5b;border-color:#157a5b;color:#fff}.bf-grp-h.edit{display:flex;align-items:center;justify-content:space-between}.bf-grp-h.edit em{font-style:normal;font-size:11px;color:#6f6755;margin-left:6px;text-transform:none;letter-spacing:0}.bf-item.edit{display:flex;align-items:center;cursor:default}.bf-item.edit .sb-label{flex:1}.bf-mv{display:inline-flex;gap:2px;margin-left:auto}.bf-mvb{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d8d2c2;border-radius:6px;background:#fff;color:#3a3328;cursor:pointer;padding:0}.bf-mvb:hover:not(:disabled){background:#eef6f2;border-color:#157a5b;color:#157a5b}.bf-mvb:disabled{opacity:.3;cursor:default}';
+var _bfNavCssTxt = '.bf-grp-h.edit,.bf-item.edit{cursor:grab;position:relative}.bf-grp-h.edit.fixed,.bf-item.edit.fixed{cursor:default;opacity:.75}.bf-grip{flex:none;color:#8a826e;margin-right:8px}.bf-grp-h.edit{justify-content:flex-start!important}.bf-item.edit .sb-icon-svg{margin-right:0}.dragging{opacity:.4}.dn-top{box-shadow:inset 0 2px 0 #157a5b}.dn-bot{box-shadow:inset 0 -2px 0 #157a5b}.dn-in{background:#eef6f2;outline:1px dashed #157a5b}.bf-item.edit:hover:not(.fixed),.bf-grp-h.edit:hover:not(.fixed){background:#f4f1e7;border-radius:8px}.bf-editlink{display:block;margin:14px 12px 4px;padding:6px 8px;background:none;border:0;color:#5c5546;font-size:12px;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.bf-editlink:hover{color:#0f6a50}.bf-editbar{margin:10px 8px 6px;padding:10px;border:1px solid #d8d2c2;border-radius:8px;background:#faf7ef;font-size:12px;color:#4a4336}.bf-editbar b{display:block;font-size:13px;color:#3a3328}.bf-editbar span{display:block;margin:2px 0 8px}.bf-editbar div{display:flex;gap:8px}.bf-editbar button{font-size:12px;padding:5px 12px;border-radius:6px;cursor:pointer;border:1px solid #d8d2c2;background:#fff;color:#3a3328}.bf-editbar .bf-eb-done{background:#157a5b;border-color:#157a5b;color:#fff}.bf-grp-h.edit{display:flex;align-items:center;justify-content:space-between}.bf-grp-h.edit em{font-style:normal;font-size:11px;color:#6f6755;margin-left:6px;text-transform:none;letter-spacing:0}.bf-item.edit{display:flex;align-items:center;cursor:default}.bf-item.edit .sb-label{flex:1}.bf-mv{display:inline-flex;gap:2px;margin-left:auto}.bf-mvb{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d8d2c2;border-radius:6px;background:#fff;color:#3a3328;cursor:pointer;padding:0}.bf-mvb:hover:not(:disabled){background:#eef6f2;border-color:#157a5b;color:#157a5b}.bf-mvb:disabled{opacity:.3;cursor:default}';
 try { var _bfNavCss = document.createElement('style'); _bfNavCss.id = 'bf-v2-navedit'; _bfNavCss.textContent = _bfNavCssTxt; document.head.appendChild(_bfNavCss); } catch (e) {}
 
 /* ── demo view picker ── */
@@ -37703,6 +37756,7 @@ function bfShowPicker() {
 }
 function bfHidePicker() { var p = bfEl('bf-picker'); if (p) p.style.display = 'none'; }
 function bfPickView(t) {
+  try { sessionStorage.setItem('bf2_picked', '1'); } catch (e) {}
   bfHidePicker(); _bfv.f.dFull = '0'; _bfv.f.navMore = '0';
   bfSetTier(t);
   if (!BF_V2.intro[t] && !bfIntroSeen()) { BF_V2.intro[t] = 1; bfShowIntro(t); }
@@ -37794,8 +37848,7 @@ function bfDashFull() { _bfv.f.dFull = _bfv.f.dFull === '1' ? '0' : '1'; bfRende
     var h = prev(), MK = '<!--bf-head-end-->', i = h.indexOf(MK); if (i < 0) return h;
     var head = h.slice(0, i + MK.length), rest = h.slice(i + MK.length), full = _bfv.f.dFull === '1';
     if (full) return bfHeadAddRight(head, '<span class="bft-hide"><button class="bfx-btn" ' + bfOc('bfDashFull') + '>Hide full dashboard</button></span>') + bfTodayCard(t) + rest;
-    var bar = '<div class="bft-toggle"><button class="bfx-btn" ' + bfOc('bfDashFull') + '>Show the full dashboard</button><span>Numbers, production, team and pipeline.</span></div>';
-    return head + bfTodayCard(t) + bar;
+    return bfHeadAddRight(head, '<span class="bft-hide"><button class="bfx-btn" title="Numbers, production, team and pipeline" ' + bfOc('bfDashFull') + '>Show full dashboard</button></span>') + bfTodayCard(t);
   };
 });
 (function() { var s0 = bfSetTier; bfSetTier = function(t) { _bfv.f.dFull = '0'; return s0.apply(this, arguments); }; })();
@@ -37969,6 +38022,70 @@ function bfTrackers() {
     return h.slice(0, i + MK.length) + bfTrackers() + h.slice(i + MK.length);
   };
 })();
+/* ── launchpad boxes for Agency managers and Brookfield Home Office ── */
+function bfRoleBox(title, btn, heads, rows, foot) {
+  var hd = '<div class="bftr-h"><span>' + heads[0] + '</span><span>' + heads[1] + '</span><span>' + heads[2] + '</span></div>';
+  var body = rows.map(function(r) {
+    return '<div class="bftr-row" ' + r[4] + '><div class="bftr-n"><b>' + bfEsc(r[0]) + '</b><span>' + bfEsc(r[1]) + '</span></div><div class="bftr-v">' + r[2] + '</div><div class="bftr-s">' + r[3] + '</div></div>';
+  }).join('') || '<div class="bfx-note">Nothing to show yet.</div>';
+  return '<div class="bfx-card bftr"><div class="bftr-top"><h3>' + title + '</h3>' + btn + '</div>' + hd + body + (foot ? '<button class="bftr-all" ' + foot[1] + '>' + foot[0] + '</button>' : '') + '</div>';
+}
+function bfAgentAttn(id) {
+  var s = bfAgentStats(id), stalled = BF.cases.filter(function(cs){ return cs.agent === id && bfCaseStalled(cs); }).length;
+  return { n: s.overdue + s.unworked + stalled, s: s, stalled: stalled };
+}
+function bfAttnPill(n) { return n > 0 ? '<span class="bfx-st risk">' + n + (n === 1 ? ' item' : ' items') + '</span>' : '<span class="bfx-mask">None</span>'; }
+function bfAgencyBoxes() {
+  var S = bfScope();
+  var team = S.agents.map(function(a){ var x = bfAgentAttn(a.id); return { a: a, x: x }; }).sort(function(p, q){ return q.x.n - p.x.n; }).slice(0, 6).map(function(r) {
+    var gp = bfPct(bfAgentPlaced(r.a), BF.goals[r.a.id]);
+    return [r.a.name, r.x.s.openOpps + ' open opportunities', gp + '% of goal', bfAttnPill(r.x.n), bfOc('bfOpenAgent', r.a.id)];
+  });
+  var apps = S.cases.slice().sort(function(a, b){ var sa = bfCaseStalled(a) ? 0 : 1, sb = bfCaseStalled(b) ? 0 : 1; return sa !== sb ? sa - sb : (b.opened || 0) - (a.opened || 0); }).slice(0, 6).map(function(cs) {
+    var p = bfPolOf(cs), c = BF.byId[cs.client], st = bfCaseStalled(cs);
+    return [bfName(c), bfAgent(cs.agent).name, bfMoney(p.value > 0 ? p.value : p.premium), '<span class="bfx-st ' + (st ? 'risk' : 'new') + '">' + (st ? 'Stalled' : cs.stage) + '</span>', bfOc('bfOpenClient', c.id, 'policies')];
+  });
+  return '<div class="bftr-grid">' + bfRoleBox('Team', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'agents') + '>View team</button>', ['Agent', 'Goal', 'Needs attention'], team, ['See all agents', bfOc('bfGo', 'agents')]) +
+    bfRoleBox('Applications', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'cases') + '>Review cases</button>', ['Household', 'Value', 'Status'], apps, ['See all cases', bfOc('bfGo', 'cases')]) + '</div><!--bf-trk-end-->';
+}
+function bfBwsBoxes() {
+  var rows = BF_AGENCIES.map(function(a) {
+    var s = bfAgencyStats(a.id), st = BF.cases.filter(function(cs){ return cs.agency === a.id && bfCaseStalled(cs); }).length;
+    return { a: a, s: s, st: st };
+  });
+  var ag = rows.slice().sort(function(p, q){ return q.st - p.st; }).slice(0, 6).map(function(r){ return [r.a.name, r.s.agents + ' agents', bfMoneyK(r.s.prem), bfAttnPill(r.st), bfOc('bfOpenAgency', r.a.id)]; });
+  var open = BF.opps.filter(bfOppOpen), stalledAll = BF.cases.filter(bfCaseStalled).length, assets = bfSum(open, bfOppAssets);
+  var pipe = rows.slice().sort(function(p, q){ return q.s.assets - p.s.assets; }).slice(0, 6).map(function(r){ return [r.a.name, r.s.open + ' open opportunities', bfMoneyK(r.s.assets), r.st + ' stalled', bfOc('bfOpenAgency', r.a.id)]; });
+  var sum = '<div class="bftr-sum"><span>In play <b>' + bfMoneyK(assets) + '</b></span><span>Open opportunities <b>' + open.length + '</b></span><span>Stalled cases <b>' + stalledAll + '</b></span></div>';
+  return '<div class="bftr-grid">' + bfRoleBox('Agencies', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'agencies') + '>All agencies</button>', ['Agency', 'Premium', 'Needs attention'], ag, ['See all agencies', bfOc('bfGo', 'agencies')]) +
+    bfRoleBox('Pipeline by agency', '<button class="bfx-btn pri" ' + bfOc('bfGo', 'opps') + '>See opportunities</button>', ['Agency', 'In play', 'Cases'], pipe, ['See all opportunities', bfOc('bfGo', 'opps')]).replace('<div class="bftr-h">', sum + '<div class="bftr-h">') + '</div><!--bf-trk-end-->';
+}
+['agency', 'bws'].forEach(function(t) {
+  var prev = BF_PAGES[t + ':dashboard'];
+  BF_PAGES[t + ':dashboard'] = function() {
+    var h = prev(), MK = '<!--bf-today-end-->', i = h.indexOf(MK);
+    if (i < 0) return h;
+    return h.slice(0, i + MK.length) + (t === 'agency' ? bfAgencyBoxes() : bfBwsBoxes()) + h.slice(i + MK.length);
+  };
+});
+/* ── Agency Book: the same Filters button, with Agent and Find gaps inside ── */
+(function() {
+  var b0 = bfBookClients;
+  bfBookClients = function() {
+    var rows = b0(), f = _bfv.f, ids = {};
+    bfClientRows().forEach(function(c){ ids[c.id] = 1; });
+    return rows.filter(function(c){ return ids[c.id] && (!f.bAgent || f.bAgent === 'all' || c.agent === f.bAgent); });
+  };
+  var p0 = BF_PAGES['agency:book'];
+  BF_PAGES['agency:book'] = function() {
+    var h = p0(), f = _bfv.f;
+    if (f.bTab && f.bTab !== 'clients') return h;
+    var re = /<div class="bfx-filters"><input value="[^"]*" placeholder="Search clients"[^>]*>[\s\S]*?Incomplete Records<\/button><\/div>/;
+    var m = re.exec(h); if (!m) return h;
+    var inp = '<input value="' + bfEsc(f.cq) + '" placeholder="Search clients" oninput="bfSetQ(\'cq\',this.value,\'book\')" style="border:1px solid var(--g200);border-radius:9px;padding:8px 12px;font-size:13px;font-family:var(--font);width:240px">';
+    return h.replace(re, '<div class="bfx-filters">' + inp + '</div>' + bfClientFilterBar());
+  };
+})();
 /* the stale-opportunity alert belongs under the four KPI boxes, not above them */
 function bfAfterKpis(h) {
   var o = h.indexOf('<div class="bfx-kpis bf-topkpi">'); if (o < 0) return -1;
@@ -37988,9 +38105,10 @@ function bfAfterKpis(h) {
 });
 /* ── Households: one Filters panel instead of six dropdowns in a row ── */
 var BF_CFILT = [['cState', 'State'], ['cCar', 'Carrier'], ['cLob', 'Line'], ['cMulti', 'Lines held'], ['cAge', 'Age'], ['cOpp', 'Annuity opportunity']];
-function bfCfActive() { var f = _bfv.f; return BF_CFILT.filter(function(x){ return f[x[0]] && f[x[0]] !== 'all'; }); }
+function bfCfFields() { return _bfv.tier === 'agency' && _bfv.page === 'book' ? BF_CFILT.concat([['bAgent', 'Agent'], ['bFlt', 'Find gaps']]) : BF_CFILT; }
+function bfCfActive() { var f = _bfv.f; return bfCfFields().filter(function(x){ return f[x[0]] && f[x[0]] !== 'all'; }); }
 function bfCfToggle() { _bfv.f.cFiltOpen = _bfv.f.cFiltOpen === '1' ? '0' : '1'; bfRender(); }
-function bfCfClear() { BF_CFILT.forEach(function(x){ _bfv.f[x[0]] = 'all'; }); bfRender(); }
+function bfCfClear() { bfCfFields().forEach(function(x){ _bfv.f[x[0]] = 'all'; }); bfRender(); }
 function bfCfOne(k) { _bfv.f[k] = 'all'; bfRender(); }
 bfClientFilterBar = function() {
   var f = _bfv.f, S = bfScope(), states = [], cars = [];
@@ -38003,12 +38121,15 @@ bfClientFilterBar = function() {
     cLob: [['all', 'All Lines']].concat(BF_LOB.map(function(x){ return [x, x]; })),
     cMulti: [['all', 'Any'], ['one', 'One line'], ['two', 'Two or more'], ['three', 'Three or more']],
     cAge: [['all', 'All Ages'], ['u55', 'Under 55'], ['a55', '55 to 64'], ['a65', '65 to 74'], ['a75', '75 and over']],
-    cOpp: [['all', 'Any'], ['yes', 'Has an opportunity'], ['no', 'No signal']]
+    cOpp: [['all', 'Any'], ['yes', 'Has an opportunity'], ['no', 'No signal']],
+    bAgent: [['all', 'All agents']].concat(S.agents.map(function(a){ return [a.id, a.name]; })),
+    bFlt: [['all', 'None'], ['pc-no-ann', 'P&C, no annuity'], ['life-no-ann', 'Life, no annuity'], ['med-no-ann', 'Medicare, no annuity'], ['none', 'No policies'], ['incomplete', 'Incomplete records']]
   };
+  var FL = bfCfFields();
   var act = bfCfActive(), open = f.cFiltOpen === '1';
   var label = function(k, v) { var o = opts[k].filter(function(x){ return x[0] === v; })[0]; return o ? o[1] : v; };
   var chips = act.map(function(x){ return '<button type="button" class="bfcf-chip" onclick="bfCfOne(\'' + x[0] + '\')" aria-label="Remove ' + x[1] + ' filter">' + x[1] + ': ' + bfEsc(label(x[0], f[x[0]])) + ' <b>&times;</b></button>'; }).join('');
-  var panel = open ? '<div class="bfcf-panel">' + BF_CFILT.map(function(x) {
+  var panel = open ? '<div class="bfcf-panel">' + FL.map(function(x) {
     return '<label class="bfcf-f"><span>' + x[1] + '</span><select onchange="bfSetF(\'' + x[0] + '\', this.value)">' + opts[x[0]].map(function(o){ return '<option value="' + bfEsc(o[0]) + '"' + ((f[x[0]] || 'all') === o[0] ? ' selected' : '') + '>' + bfEsc(o[1]) + '</option>'; }).join('') + '</select></label>';
   }).join('') + '<div class="bfcf-ft"><button type="button" class="bfx-btn" onclick="bfCfClear()"' + (act.length ? '' : ' disabled') + '>Clear all</button><button type="button" class="bfx-btn pri" onclick="bfCfToggle()">Done</button></div></div>' : '';
   return '<div class="bfcf"><div class="bfcf-bar"><button type="button" class="bfx-btn bfcf-btn' + (open ? ' on' : '') + '" onclick="bfCfToggle()" aria-expanded="' + (open ? 'true' : 'false') + '"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></svg>Filters' + (act.length ? '<i>' + act.length + '</i>' : '') + '</button>' + chips + (act.length ? '<button type="button" class="bfcf-clear" onclick="bfCfClear()">Clear all</button>' : '') + '</div>' + panel + '</div>';
@@ -38017,9 +38138,9 @@ try {
   var _bfLc = document.createElement('style'); _bfLc.id = 'bf-v2-launch';
   _bfLc.textContent = '.bftr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}.bftr{padding:16px 18px}.bftr-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.bftr-top h3{margin:0}' +
     '.bftr-h,.bftr-row{display:grid;grid-template-columns:minmax(0,1fr) 92px 96px;gap:10px;align-items:center}.bftr-h{font-size:11.5px;color:#6f6755;padding:4px 0 6px;border-bottom:1px solid #e7e1d0}.bftr-row{padding:9px 0;border-bottom:1px solid #f0ebdc;cursor:pointer}.bftr-row:hover{background:#faf7ef}' +
-    '.bftr-n b{display:block;font-size:13.5px;color:#3a3328;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bftr-n span{display:block;font-size:12px;color:#5c5546;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bftr-v{font-size:13px;color:#3a3328}.bftr-s{font-size:12.5px;color:#4a4336}' +
+    '.bftr-n>b{display:block;font-size:13.5px;color:#3a3328;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bftr-n>span{display:block;font-size:12px;color:#5c5546;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bftr-v{font-size:13px;color:#3a3328}.bftr-s{font-size:12.5px;color:#4a4336}' +
     '.bftr-all{margin-top:10px;background:none;border:0;padding:0;font-size:12.5px;color:#0f6a50;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
-    '.bfcf{margin:10px 0 4px}.bfcf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bfcf-btn{display:inline-flex;align-items:center;gap:6px}.bfcf-btn.on{border-color:#157a5b;color:#0f6a50}.bfcf-btn i{font-style:normal;min-width:18px;height:18px;border-radius:9px;background:#157a5b;color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}' +
+    '.bftr-sum{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:#4a4336;margin:0 0 8px}.bftr-sum b{color:#3a3328;margin-left:4px}.bfcf{margin:10px 0 4px}.bfcf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bfcf-btn{display:inline-flex;align-items:center;gap:6px}.bfcf-btn.on{border-color:#157a5b;color:#0f6a50}.bfcf-btn i{font-style:normal;min-width:18px;height:18px;border-radius:9px;background:#157a5b;color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}' +
     '.bfcf-chip{border:1px solid #d8d2c2;background:#faf7ef;border-radius:999px;padding:4px 10px;font-size:12px;color:#3a3328;cursor:pointer}.bfcf-chip b{margin-left:4px;font-weight:600}.bfcf-chip:hover{border-color:#157a5b}.bfcf-clear{background:none;border:0;font-size:12px;color:#5c5546;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
     '.bfcf-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;margin-top:10px;padding:14px;border:1px solid #e7e1d0;border-radius:10px;background:#fff}.bfcf-f span{display:block;font-size:12px;color:#5c5546;margin-bottom:4px}.bfcf-f select{width:100%;border:1px solid #d8d2c2;border-radius:9px;padding:7px 10px;font-size:13px;font-family:var(--font);background:#fff}.bfcf-ft{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}' +
     '@media(max-width:900px){.bftr-grid{grid-template-columns:1fr}.bfcf-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}';
