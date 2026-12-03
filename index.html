@@ -33324,7 +33324,7 @@ function bfReadOnly(html) {
 
 /* ── Reports for every view ── */
 var BF_RTABS = {
-  agent: [['quality', 'Data Quality'], ['scan', 'Book Scan']],
+  agent: [['overview', 'Overview'], ['funnel', 'Funnel and Leakage'], ['score', 'Scorecard'], ['quality', 'Data Quality'], ['audit', 'Audit Trail'], ['scan', 'Book Scan']],
   agency: [['overview', 'Overview'], ['score', 'Scorecard'], ['funnel', 'Funnel and Leakage'], ['quality', 'Data Quality'], ['audit', 'Audit Trail'], ['scan', 'Book Scan']]
 };
 function bfReportBody(k) { return k === 'score' ? bfScoreTab() : (k === 'funnel' ? bfFunnelTab() : (k === 'quality' ? bfQualityTab() : (k === 'audit' ? bfAuditTab() : bfScanBody()))); }
@@ -33332,10 +33332,19 @@ var _bfAgencyReportsBase = BF_PAGES['agency:reports'];
 function bfReportsFor(t) {
   var f = _bfv.f, tabs = BF_RTABS[t], ok = tabs.some(function(x){ return x[0] === f.rTab; });
   if (!ok) f.rTab = tabs[0][0];
+  if (f.rTab === 'overview' && t === 'agent') return bfHead('Reports', 'Your production, pipeline and where opportunities are lost.') + bfTabs('rTab', tabs, 'overview') + bfAgentOverview();
   if (f.rTab === 'overview') return _bfAgencyReportsBase().replace('<!--bf-head-end-->', '<!--bf-head-end-->' + bfTabs('rTab', tabs, f.rTab));
   var body = bfReportBody(f.rTab);
   if (f.rTab === 'score') body = bfReadOnly(body);
-  return bfHead('Reports', t === 'agent' ? 'Which households need their profile completed, and a printable summary of your book.' : 'Scorecard, funnel, data quality and audit trail for your agency.') + bfTabs('rTab', tabs, f.rTab) + body;
+  return bfHead('Reports', t === 'agent' ? 'Your funnel, where opportunities leak, scorecard, data quality, audit trail and a printable summary of your book.' : 'Scorecard, funnel, data quality and audit trail for your agency.') + bfTabs('rTab', tabs, f.rTab) + body;
+}
+
+function bfAgentOverview() {
+  var S = bfScope(), id = _bfv.agent, st = bfAgentStats(id), pols = S.policies, rec = bfWritten(pols, 365);
+  var open = S.opps.filter(bfOppOpen), issued = S.opps.filter(function(o){ return o.status === 'issued'; }).length;
+  var kp = '<div class="bfx-kpis">' + bfKpi('Premium Written', bfMoneyK(st.prem), st.sold + ' policies, 12 months') + bfKpi('Households', st.clients, 'in your book') + bfKpi('Open Opportunities', open.length, bfMoneyK(bfSum(open, function(o){ return o.assets || 0; })) + ' in play') + bfKpi('Issued from Opportunities', issued, 'of ' + S.opps.length + ' identified') + '</div>';
+  return kp + '<div class="bfx-row"><div class="bfx-card"><h3>Opportunity Funnel</h3>' + bfFunnelHtml(S.opps) + '<div style="margin-top:10px"><button class="bfx-btn" ' + bfOc('bfJump', 'reports', 'rTab=funnel') + '>See where opportunities leak</button></div></div>' + bfGroupCard('Premium by Line of Business', bfGroup(rec, function(p){ return p.lob; })) + '</div>' +
+    '<div class="bfx-row">' + bfGroupCard('Premium by Carrier', bfGroup(rec, function(p){ return p.carrier; })) + bfGroupCard('Premium by Product', bfGroup(rec, function(p){ return p.product; })) + '</div>';
 }
 BF_PAGES['agent:reports'] = function() { return bfReportsFor('agent'); };
 BF_PAGES['agency:reports'] = function() { return bfReportsFor('agency'); };
@@ -37249,7 +37258,7 @@ if (typeof document !== 'undefined' && document.head && document.createElement) 
   var ad = bfSdAdminView;
   bfSdAdminView = function() { var h = ad(); return h.replace('<table class="bfx-tbl sd-tbl"><thead><tr><th>Product</th><th>Type</th><th>Rate</th>', bfFreshStamp('rates caps comm') + '<table class="bfx-tbl sd-tbl"><thead><tr><th>Product</th><th>Type</th><th>Rate</th>'); };
   var pe = bfProductsEditable;
-  bfProductsEditable = function() { var h = pe(); return h.replace('</div><table class="bfx-tbl"><thead><tr><th>Product</th><th>Type</th><th>Minimum</th>', '</div>' + bfFreshStamp('rates caps comm') + '<table class="bfx-tbl"><thead><tr><th>Product</th><th>Type</th><th>Minimum</th>'); };
+  bfProductsEditable = function() { var h = pe(); return h.replace('<h3>Product Catalog</h3>', '<h3>Product Catalog</h3>' + bfFreshStamp('rates caps comm').replace('class="bffr"', 'class="bffr" style="margin:0 auto 0 4px"')); };
 })();
 
 
@@ -38414,6 +38423,209 @@ function bfRefreshNavBadges() { var n = bfEl('bf-nav'); if (n) bfRenderNav(); }
   bfNavCounts = function() { var n = c0(); try { n.chat = bfChUnread(); } catch (e) {} return n; };
 })();
 
+
+/* ── Profile pictures: team members (agents, managers) get a photo; clients and households keep initials ── */
+var BF_FEM = ['rebecca','heather','andrea','amy','emily','sarah','jennifer','lisa','karen','susan','linda','mary','patricia','jessica','ashley','megan','laura','nicole','rachel','kelly','angela','donna','carol','diane','julie','michelle','kim','stephanie','amanda','melissa','christine','cynthia','janet','brenda','teresa','olivia','natalie','hannah','grace','claire','anna','maria','sandra','nancy','barbara','elizabeth','katherine','catherine','victoria','jill','erin','tina','paula','wendy','denise','beth','dana','leah','abby','lauren','tracy','holly','robin','carla','joan','ruth','helen','alice'];
+var BF_AVPAL = [['#e3f1ea', '#157a5b'], ['#f6ebd9', '#8a5a1c'], ['#e6edf7', '#2f5a9a'], ['#f3e4ea', '#9a3a5c'], ['#ece6f5', '#5b3f9a'], ['#e4eeee', '#1f6f6f']];
+var _bfTeamNames = null;
+function bfTeamNames() {
+  if (_bfTeamNames) return _bfTeamNames; var m = {};
+  try { BF_AGENTS.forEach(function(a){ m[a.name] = 1; }); Object.keys(BF_MANAGERS).forEach(function(k){ m[BF_MANAGERS[k]] = 1; }); } catch (e) {}
+  return (_bfTeamNames = m);
+}
+function bfNameHash(n) { var h = 0, i; n = String(n); for (i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return h; }
+var BF_PH_MEN = [1, 10, 13, 14, 21, 24, 61, 64, 85, 88, 97];
+var BF_PH_WOMEN = [0, 4, 14, 19, 23, 26, 43, 49];
+var _bfPhMap = null;
+function bfPhotoUrl(name) {
+  if (!_bfPhMap) {
+    _bfPhMap = {}; var m = 0, w = 0, names = Object.keys(bfTeamNames());
+    names.forEach(function(n) {
+      var f = BF_FEM.indexOf(n.split(' ')[0].toLowerCase()) > -1;
+      _bfPhMap[n] = f ? 'women/' + BF_PH_WOMEN[w++ % BF_PH_WOMEN.length] : 'men/' + BF_PH_MEN[m++ % BF_PH_MEN.length];
+    });
+  }
+  return 'https://randomuser.me/api/portraits/' + (_bfPhMap[name] || 'men/1') + '.jpg';
+}
+bfAv = function(name, size) {
+  var sz = size || 22, nm = String(name), ini = nm.split(' ').filter(function(w){ return w !== 'and'; }).slice(0, 2).map(function(w){ return w[0]; }).join('').toUpperCase(),
+    pal = BF_AVPAL[bfNameHash(nm) % BF_AVPAL.length], photo = bfTeamNames()[nm] ? '<img src="' + bfPhotoUrl(nm) + '" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%">' : '';
+  return '<span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;background:' + pal[0] + ';color:' + pal[1] + ';font-size:' + Math.round(sz * .42) + 'px;font-weight:700;flex-shrink:0;overflow:hidden">' + bfEsc(ini) + photo + '</span>';
+};
+
+/* ── Policy Desk: Application, Underwriting, Approved, Issued. An issued case becomes an in-force policy. ── */
+var BF_PD_REQS = {
+  'Life': ['Paramedical exam', 'Attending physician statement', 'Prescription history', 'MIB check', 'Lab work (blood and urine)', 'Financial justification'],
+  'P&C': ['Property or vehicle inspection', 'Claims history (CLUE)', 'Insurance score', 'Photos of property or vehicle'],
+  'Medicare': ['Eligibility check', 'Scope of Appointment', 'Prior coverage confirmation', 'Enrollment form review']
+};
+var BF_PD_QS = ['Used tobacco or nicotine in the last 12 months', 'Hospitalized or treated for a major illness in the last 5 years', 'Takes prescription medication for a chronic condition', 'Takes part in hazardous activities (aviation, racing, climbing)', 'Has other coverage this policy would replace'];
+var BF_PD_CLASSES = ['Preferred Plus', 'Preferred', 'Standard Plus', 'Standard', 'Table 2 (rated)', 'Decline'];
+var BF_PD_STAGE_NOTE = { 'Application': 'Collect the application, health answers, beneficiaries and signatures, then submit to the carrier.', 'Underwriting': 'The carrier orders and reviews requirements, then makes a decision.', 'Approved': 'Review the offer, get the client to accept, collect the first payment and deliver the policy.', 'Issued': 'The policy is in force and now appears under Policies.' };
+function bfPdCase(id) { return BF.cases.filter(function(x){ return x.id === id; })[0]; }
+function bfPdLine(cs) { var l = bfPolOf(cs).lob; return BF_PD_REQS[l] ? l : 'Life'; }
+function bfPdReqsFor(cs, stIdx) {
+  var names = BF_PD_REQS[bfPdLine(cs)], h = 0, k; for (k = 0; k < cs.id.length; k++) h = (h * 31 + cs.id.charCodeAt(k)) >>> 0;
+  return names.map(function(n, i){ return { n: n, st: stIdx > 1 ? 'Received' : (stIdx === 1 ? ((h + i) % 3 === 1 ? 'Received' : 'Ordered') : 'Not ordered') }; });
+}
+function bfPd(cs) {
+  if (cs.pd) return cs.pd;
+  var si = BF_CASE_STAGES.indexOf(cs.stage), p = bfPolOf(cs), c = BF.byId[cs.client] || { name: 'Client' }, done = si > 0;
+  var first = String(c.name).split(' ')[0];
+  cs.pd = {
+    face: Math.round((p.premium || 1500) * (bfPdLine(cs) === 'Life' ? 160 : 40) / 5000) * 5000 || 250000, term: bfPdLine(cs) === 'Life' ? '20' : '12', mode: 'Annual',
+    qs: BF_PD_QS.map(function(){ return done ? 'No' : null; }),
+    bens: done ? [{ n: first + '’s spouse', rel: 'Spouse', pct: 100, kind: 'Primary' }] : [],
+    sig: { client: done, agent: done }, reqs: bfPdReqsFor(cs, si),
+    uw: { cls: si >= 2 ? 'Standard Plus' : null, offered: si >= 2 ? p.premium : null, note: '', decided: si >= 2 },
+    ap: { sent: si >= 3, accepted: si >= 3, paid: si >= 3, receipt: si >= 3 }
+  };
+  return cs.pd;
+}
+function bfPdMissing(cs) {
+  var d = bfPd(cs), m = [];
+  if (!(d.face > 0)) m.push('Coverage amount');
+  if (d.qs.some(function(q){ return q === null; })) m.push('Health and suitability questions');
+  if (Math.round(d.bens.filter(function(b){ return b.kind === 'Primary'; }).reduce(function(s, b){ return s + b.pct; }, 0)) !== 100) m.push('Primary beneficiaries totaling 100%');
+  if (!d.sig.client) m.push('Client signature');
+  if (!d.sig.agent) m.push('Agent signature');
+  return m;
+}
+function bfPdOpen(id) { _bfv.f.pcase = id; _bfv.f.pcTab = null; bfRender(); }
+function bfPdBack() { _bfv.f.pcase = null; _bfv.f.pcTab = null; bfRender(); }
+function bfPdTab(t) { _bfv.f.pcTab = t; bfRender(); }
+function bfPdAdv(cs, to, note) { cs.stage = to; cs.daysInStage = 0; cs.req = null; _bfv.f.pcTab = null; bfLog(cs.client, 'Note', note); showToast(note); bfRender(); }
+function bfPdSet(id, k, v) { var cs = bfPdCase(id); if (!cs) return; var d = bfPd(cs); d[k] = (k === 'face') ? (parseFloat(v) || 0) : v; bfRender(); }
+function bfPdQ(id, i, v) { var cs = bfPdCase(id); if (cs) { bfPd(cs).qs[i] = v; bfRender(); } }
+function bfPdSign(id, who) { var cs = bfPdCase(id); if (!cs) return; bfPd(cs).sig[who] = true; bfLog(cs.client, 'Note', (who === 'client' ? 'Client' : 'Agent') + ' signed the application.'); showToast((who === 'client' ? 'Client' : 'Agent') + ' signature recorded'); bfRender(); }
+function bfPdBenAsk(id) {
+  bfModal('Add beneficiary', bfField('Name', bfInput('bf-pb-n', '', 'text', 'Full name')) + bfField('Relationship', bfInput('bf-pb-r', '', 'text', 'Spouse, child, trust')) + bfField('Type', bfSelect('bf-pb-k', ['Primary', 'Contingent'], 'Primary')) + bfField('Share (%)', bfInput('bf-pb-p', '100', 'number')), 'Add', "bfPdBenDo('" + id + "')");
+}
+function bfPdBenDo(id) {
+  var cs = bfPdCase(id), n = String(bfV('bf-pb-n') || '').trim(), p = parseFloat(bfV('bf-pb-p'));
+  if (!cs || !n) { showToast('Enter the beneficiary name'); return; } if (!(p > 0 && p <= 100)) { showToast('Enter a share between 1 and 100'); return; }
+  bfPd(cs).bens.push({ n: n, rel: bfV('bf-pb-r') || '', pct: p, kind: bfV('bf-pb-k') || 'Primary' }); bfModalClose(); bfRender();
+}
+function bfPdBenDel(id, i) { var cs = bfPdCase(id); if (cs) { bfPd(cs).bens.splice(i, 1); bfRender(); } }
+function bfPdSubmit(id) {
+  var cs = bfPdCase(id); if (!cs) return; var m = bfPdMissing(cs); if (m.length) { showToast('Still needed: ' + m[0]); return; }
+  var d = bfPd(cs); d.reqs = bfPdReqsFor(cs, 1).map(function(r){ return { n: r.n, st: 'Ordered' }; });
+  bfPdAdv(cs, 'Underwriting', 'Application submitted to ' + bfPolOf(cs).carrier + '. Underwriting started.');
+}
+function bfPdReq(id, i, st) { var cs = bfPdCase(id); if (!cs) return; var r = bfPd(cs).reqs[i]; r.st = st; bfLog(cs.client, 'Note', r.n + ': ' + st.toLowerCase() + '.'); bfRender(); }
+function bfPdDecideAsk(id) {
+  var cs = bfPdCase(id), p = bfPolOf(cs); if (!cs) return;
+  var out = bfPd(cs).reqs.filter(function(r){ return r.st === 'Ordered' || r.st === 'Not ordered'; }).length;
+  if (out) { showToast(out + ' requirement' + (out === 1 ? ' is' : 's are') + ' still outstanding'); return; }
+  bfModal('Record carrier decision', bfField('Decision', bfSelect('bf-pd-c', BF_PD_CLASSES, 'Standard Plus')) + bfField('Offered annual premium', bfInput('bf-pd-p', Math.round(p.premium), 'number')) + '<div style="font-size:12px;color:var(--g500)">Enter what the carrier decided. A rated offer usually costs more than the quote.</div>', 'Record decision', "bfPdDecideDo('" + id + "')");
+}
+function bfPdDecideDo(id) {
+  var cs = bfPdCase(id), cl = bfV('bf-pd-c'), pr = parseFloat(bfV('bf-pd-p')); if (!cs) return;
+  if (cl !== 'Decline' && !(pr > 0)) { showToast('Enter the offered premium'); return; }
+  var d = bfPd(cs); bfModalClose();
+  if (cl === 'Decline') { d.uw.cls = 'Decline'; d.uw.decided = true; cs.req = 'Declined by carrier. Reconsider or apply elsewhere.'; bfLog(cs.client, 'Note', 'Carrier declined the application.'); showToast('Decision recorded: declined'); bfRender(); return; }
+  d.uw.cls = cl; d.uw.offered = Math.round(pr); d.uw.decided = true; d.ap = { sent: false, accepted: false, paid: false, receipt: false };
+  bfPdAdv(cs, 'Approved', 'Approved as ' + cl + ' at ' + bfMoney(pr) + ' a year.');
+}
+function bfPdReopen(id) { var cs = bfPdCase(id); if (!cs) return; var d = bfPd(cs); d.uw.cls = null; d.uw.decided = false; cs.req = null; cs.daysInStage = 0; showToast('Case reopened for reconsideration'); bfRender(); }
+function bfPdAppr(id, k) {
+  var cs = bfPdCase(id); if (!cs) return; var a = bfPd(cs).ap, lab = { sent: 'Offer sent to client', accepted: 'Client accepted the offer', paid: 'First payment collected', receipt: 'Signed delivery receipt received' };
+  if (k !== 'sent' && !a.sent) { showToast('Send the offer to the client first'); return; }
+  a[k] = true; bfLog(cs.client, 'Note', lab[k] + '.'); showToast(lab[k]); bfRender();
+}
+function bfPdIssue(id) {
+  var cs = bfPdCase(id); if (!cs) return; var d = bfPd(cs), a = d.ap;
+  if (!(a.accepted && a.paid && a.receipt)) { showToast('Accepted offer, first payment and delivery receipt are all needed'); return; }
+  var p = bfPolOf(cs); if (p.id) { p.status = 'Active'; p.effective = BF_T; if (d.uw.offered) p.premium = d.uw.offered; p.renewal = BF_T + 365 * BF_DAY; }
+  bfLog(cs.client, 'Task', '30-day check: confirm the policy was delivered and is in force.', false, bfAt(30));
+  bfLog(cs.client, 'Task', 'Schedule the first annual review for ' + (p.product || 'the policy') + '.', false, bfAt(335));
+  bfPdAdv(cs, 'Issued', 'Policy issued. It is now in force under Policies.');
+}
+function bfPdStepper(cs, tab) {
+  var cur = BF_CASE_STAGES.indexOf(cs.stage);
+  return '<div class="bfpd-steps">' + BF_CASE_STAGES.map(function(s, i) {
+    var st = i < cur ? 'd' : (i === cur ? 'c' : 'l');
+    return '<button type="button" class="bfpd-step ' + st + (s === tab ? ' on' : '') + '" ' + bfOc('bfPdTab', s) + '><span class="bfpd-dot">' + (i < cur ? '✓' : (i + 1)) + '</span><span><b>' + s + '</b><i>' + (i < cur ? 'Done' : (i === cur ? 'In progress' : 'Not started')) + '</i></span></button>';
+  }).join('') + '</div>';
+}
+function bfPdAppTab(cs) {
+  var d = bfPd(cs), ro = cs.stage !== 'Application', id = cs.id, c = BF.byId[cs.client], p = bfPolOf(cs), miss = function(bad) { return !ro && bad ? ' bfpd-miss' : ''; };
+  var cov = '<div class="bfx-card' + miss(!(d.face > 0)) + '"><h3>Coverage</h3><div class="bfpd-grid"><label>Insured and owner<div class="bfpd-v">' + bfName(c) + '</div></label><label>Product<div class="bfpd-v">' + bfEsc(p.product) + '<span>' + bfEsc(p.carrier) + '</span></div></label>' +
+    '<label>' + (bfPdLine(cs) === 'Life' ? 'Death benefit' : 'Coverage limit') + '<input type="number" value="' + d.face + '" ' + (ro ? 'disabled' : 'onchange="bfPdSet(\'' + id + '\',\'face\',this.value)"') + '></label>' +
+    '<label>' + (bfPdLine(cs) === 'Life' ? 'Term (years)' : 'Policy term (months)') + '<input type="text" value="' + bfEsc(d.term) + '" ' + (ro ? 'disabled' : 'onchange="bfPdSet(\'' + id + '\',\'term\',this.value)"') + '></label>' +
+    '<label>Payment mode<select ' + (ro ? 'disabled' : 'onchange="bfPdSet(\'' + id + '\',\'mode\',this.value)"') + '>' + ['Annual', 'Semi-annual', 'Quarterly', 'Monthly'].map(function(m){ return '<option' + (m === d.mode ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>' +
+    '<label>Quoted annual premium<div class="bfpd-v">' + bfMoney(p.premium) + '</div></label></div></div>';
+  var qs = '<div class="bfx-card' + miss(d.qs.some(function(q){ return q === null; })) + '"><h3>Health and suitability</h3><div style="font-size:12.5px;color:var(--g600);margin-bottom:10px">Answer each question with the client. The carrier relies on these answers.</div>' + BF_PD_QS.map(function(q, i) {
+    return '<div class="bfpd-q"><span>' + q + '</span><span class="bfpd-yn">' + ['No', 'Yes'].map(function(v){ return '<button type="button" class="' + (d.qs[i] === v ? 'on' : '') + '" ' + (ro ? 'disabled' : bfOc('bfPdQ', id, i, v)) + '>' + v + '</button>'; }).join('') + '</span></div>';
+  }).join('') + '</div>';
+  var tot = Math.round(d.bens.filter(function(b){ return b.kind === 'Primary'; }).reduce(function(s, b){ return s + b.pct; }, 0));
+  var bn = '<div class="bfx-card' + miss(tot !== 100) + '"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Beneficiaries</h3>' + (ro ? '' : '<button class="bfx-btn bfpd-act" ' + bfOc('bfPdBenAsk', id) + '>Add beneficiary</button>') + '</div>' +
+    (d.bens.length ? '<table class="bfx-tbl"><thead><tr><th>Name</th><th>Relationship</th><th>Type</th><th class="r">Share</th><th></th></tr></thead><tbody>' + d.bens.map(function(b, i){ return '<tr><td><b>' + bfEsc(b.n) + '</b></td><td>' + bfEsc(b.rel) + '</td><td>' + b.kind + '</td><td class="r">' + b.pct + '%</td><td class="r">' + (ro ? '' : '<button class="bfx-btn bfpd-act" ' + bfOc('bfPdBenDel', id, i) + '>Remove</button>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="bfx-note">No beneficiaries yet.</div>') +
+    '<div style="font-size:12px;color:' + (tot === 100 ? 'var(--g500)' : '#b04a2a') + ';margin-top:8px">Primary beneficiaries total ' + tot + '%. They must total 100%.</div></div>';
+  var sg = '<div class="bfx-card' + miss(!d.sig.client || !d.sig.agent) + '"><h3>Signatures</h3><div class="bfpd-sig">' + [['client', 'Client'], ['agent', 'Agent']].map(function(w) {
+    return '<div><b>' + w[1] + '</b><div class="bfpd-sg ' + (d.sig[w[0]] ? 'ok' : '') + '">' + (d.sig[w[0]] ? 'Signed' : 'Not signed') + '</div>' + (d.sig[w[0]] || ro ? '' : '<button class="bfx-btn pri bfpd-act" ' + bfOc('bfPdSign', id, w[0]) + '>' + (w[0] === 'client' ? 'Send for e-signature' : 'Sign now') + '</button>') + '</div>';
+  }).join('') + '</div></div>';
+  var m = bfPdMissing(cs), sub = ro ? '' : '<div class="bfx-card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>' + (m.length ? m.length + ' item' + (m.length === 1 ? '' : 's') + ' left before you can submit' : 'Ready to submit') + '</b><div style="font-size:12.5px;color:var(--g500);margin-top:2px">' + (m.length ? bfEsc(m.join(', ')) : 'Everything the carrier needs is in place.') + '</div></div><button class="bfx-btn pri bfpd-act" ' + bfOc('bfPdSubmit', id) + '>Submit to carrier</button></div>';
+  return cov + qs + bn + sg + sub;
+}
+function bfPdUwTab(cs) {
+  var d = bfPd(cs), id = cs.id, ro = cs.stage !== 'Underwriting', out = d.reqs.filter(function(r){ return r.st === 'Ordered' || r.st === 'Not ordered'; }).length;
+  var rows = d.reqs.map(function(r, i) {
+    var pill = r.st === 'Received' ? 'ok' : (r.st === 'Waived' ? '' : 'risk');
+    return '<tr><td><b>' + r.n + '</b></td><td><span class="bfx-st ' + pill + '">' + r.st + '</span></td><td class="r">' + (ro || r.st === 'Received' || r.st === 'Waived' ? '' : '<button class="bfx-btn bfpd-act" ' + bfOc('bfPdReq', id, i, 'Waived') + '>Waive</button> <button class="bfx-btn pri bfpd-act" ' + bfOc('bfPdReq', id, i, 'Received') + '>Mark received</button>') + '</td></tr>';
+  }).join('');
+  var dec = d.uw.decided ? '<div class="bfx-card"><h3>Carrier decision</h3><div class="bfpd-dec">' + (d.uw.cls === 'Decline' ? '<span class="bfx-st risk">Declined</span><span>The carrier declined this application.</span>' : '<span class="bfx-st ok">' + bfEsc(d.uw.cls) + '</span><span>Offered at ' + bfMoney(d.uw.offered) + ' a year.</span>') + '</div>' + (d.uw.cls === 'Decline' && !ro ? '<button class="bfx-btn bfpd-act" style="margin-top:10px" ' + bfOc('bfPdReopen', id) + '>Reopen for reconsideration</button>' : '') + '</div>'
+    : (ro ? '' : '<div class="bfx-card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>' + (out ? out + ' requirement' + (out === 1 ? '' : 's') + ' outstanding' : 'All requirements are in') + '</b><div style="font-size:12.5px;color:var(--g500);margin-top:2px">' + (out ? 'The carrier cannot decide until these are received or waived.' : 'Record the carrier decision when it comes back.') + '</div></div><button class="bfx-btn pri bfpd-act" ' + bfOc('bfPdDecideAsk', id) + '>Record carrier decision</button></div>');
+  return '<div class="bfx-card"><h3>Underwriting requirements</h3><table class="bfx-tbl"><thead><tr><th>Requirement</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' + dec;
+}
+function bfPdApprTab(cs) {
+  var d = bfPd(cs), id = cs.id, p = bfPolOf(cs), a = d.ap, ro = cs.stage !== 'Approved', diff = (d.uw.offered || p.premium) - p.premium;
+  var offer = '<div class="bfx-kpis">' + bfKpi('Rate class', bfEsc(d.uw.cls || 'Pending'), 'Set by the carrier') + bfKpi('Offered premium', bfMoney(d.uw.offered || p.premium), diff ? (diff > 0 ? '+' : '-') + bfMoney(Math.abs(diff)) + ' vs. quote' : 'Same as quote') + bfKpi('Coverage', bfMoneyK(d.face), bfEsc(p.product)) + '</div>';
+  var items = [['sent', 'Send the offer to the client', 'Email the approved offer and the rate class.', 'Send offer'], ['accepted', 'Client accepts the offer', 'The client agrees to the rate class and premium.', 'Mark accepted'], ['paid', 'Collect the first payment', 'Initial premium is paid to the carrier.', 'Mark collected'], ['receipt', 'Signed delivery receipt', 'Client signs when the policy is delivered.', 'Mark received']];
+  var chk = '<div class="bfx-card"><h3>Delivery checklist</h3>' + items.map(function(it) {
+    return '<div class="bfpd-ck ' + (a[it[0]] ? 'ok' : '') + '"><span class="bfpd-tick">' + (a[it[0]] ? '✓' : '') + '</span><div><b>' + it[1] + '</b><div>' + it[2] + '</div></div>' + (a[it[0]] || ro ? '' : '<button class="bfx-btn pri bfpd-act" ' + bfOc('bfPdAppr', id, it[0]) + '>' + it[3] + '</button>') + '</div>';
+  }).join('') + '</div>';
+  var done = a.accepted && a.paid && a.receipt, fin = ro ? '' : '<div class="bfx-card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>' + (done ? 'Ready to issue' : 'Not ready to issue yet') + '</b><div style="font-size:12.5px;color:var(--g500);margin-top:2px">' + (done ? 'Issuing makes this an in-force policy.' : 'The offer must be accepted, paid and the delivery receipt signed.') + '</div></div><button class="bfx-btn pri bfpd-act" ' + bfOc('bfPdIssue', id) + '>Issue policy</button></div>';
+  return offer + chk + fin;
+}
+function bfPdIssTab(cs) {
+  var p = bfPolOf(cs), d = bfPd(cs), c = BF.byId[cs.client];
+  return '<div class="bfx-kpis">' + bfKpi('Policy number', bfEsc(p.number), 'Assigned by ' + bfEsc(p.carrier)) + bfKpi('In force since', bfDate(p.effective), 'Effective date') + bfKpi('Annual premium', bfMoney(p.premium), bfEsc(d.uw.cls || '')) + '</div>' +
+    '<div class="bfx-card"><h3>This case is now a policy</h3><div style="font-size:13px;color:var(--g600);line-height:1.6">' + bfEsc(p.product) + ' for ' + bfName(c) + ' is in force. It now appears in the household’s policies and in your in-force book. Two follow-ups were added to your tasks: a 30-day delivery check and the first annual review.</div><div style="margin-top:12px"><button class="bfx-btn pri" ' + bfOc('bfOpenClient', c.id, 'policies') + '>Open the policy</button></div></div>';
+}
+function bfPdPage(cs) {
+  var t = _bfv.tier, p = bfPolOf(cs), c = BF.byId[cs.client], si = BF_CASE_STAGES.indexOf(cs.stage), tab = _bfv.f.pcTab || cs.stage, ti = BF_CASE_STAGES.indexOf(tab);
+  var body = ti > si ? '<div class="bfx-card"><div class="bfx-note">This stage starts after ' + BF_CASE_STAGES[ti - 1] + ' is complete.</div></div>' : (tab === 'Application' ? bfPdAppTab(cs) : (tab === 'Underwriting' ? bfPdUwTab(cs) : (tab === 'Approved' ? bfPdApprTab(cs) : bfPdIssTab(cs))));
+  var flag = cs.req ? '<div class="bfx-note" style="border-color:#e3b3a6;background:#fdf1ef;color:#8a3a22;margin-bottom:12px"><b>Needs attention.</b> ' + bfEsc(cs.req) + '</div>' : '';
+  var html = '<button class="bfx-btn" style="margin-bottom:12px" ' + bfOc('bfPdBack') + '>&larr; Policy Tracker</button>' + bfHead(bfEsc(p.product) + ' for ' + bfName(c), bfEsc(p.carrier) + ' · ' + bfEsc(p.number) + ' · ' + bfEsc(p.lob) + ' · ' + (p.premium ? bfMoney(p.premium) + ' a year' : '')) +
+    bfPdStepper(cs, tab) + '<div style="font-size:12.5px;color:var(--g500);margin:2px 0 14px">' + BF_PD_STAGE_NOTE[tab] + '</div>' + flag + body;
+  return t === 'agent' ? html : html.replace(/<button[^>]*bfpd-act[^>]*>[\s\S]*?<\/button>/g, '');
+}
+['agent', 'agency', 'bws'].forEach(function(t) {
+  var prev = BF_PAGES[t + ':cases'];
+  BF_PAGES[t + ':cases'] = function() {
+    var cs = _bfv.f.pcase && bfPdCase(_bfv.f.pcase);
+    if (cs) return bfPdPage(cs);
+    var h = prev(), byNum = {}; BF.cases.forEach(function(x){ var n = bfPolOf(x).number; if (n) byNum[n] = x.id; });
+    h = h.replace(/<tr>(<td><b>[\s\S]*?<\/tr>)/g, function(m, rest) { var mm = /&middot; ([A-Z]{2,3}-\d+)</.exec(rest); var id = mm && byNum[mm[1]]; return id ? '<tr class="click" style="cursor:pointer" onclick="bfPdOpen(\'' + id + '\')">' + rest : m; });
+    return h.replace(/<button class="bfx-btn( pri)?" onclick="bfCase(?:Advance|Clear)\('(cs\d+)'\)">[^<]*<\/button>/g, '<button class="bfx-btn pri" onclick="event.stopPropagation();bfPdOpen(\'$2\')">Open case</button>');
+  };
+});
+(function() {
+  var pn = bfPolNewDo;
+  bfPolNewDo = function() { var n = BF.cases.length; pn(); if (BF.cases.length > n) { _bfv.f.pcase = BF.cases[BF.cases.length - 1].id; _bfv.f.pcTab = null; bfRender(); } };
+  var g0 = bfGo; bfGo = function(p) { if (p === 'cases') { _bfv.f.pcase = null; _bfv.f.pcTab = null; } return g0.apply(this, arguments); };
+})();
+if (typeof document !== 'undefined' && document.head && document.createElement) {
+  var _bfPdSt = document.createElement('style');
+  _bfPdSt.textContent = '.bfpd-steps{display:flex;gap:10px;margin:4px 0 6px;flex-wrap:wrap}.bfpd-step{flex:1;min-width:150px;display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #e7e1d0;border-radius:12px;background:#fff;padding:12px 14px;cursor:pointer;font-family:var(--font)}.bfpd-step.on{border-color:#157a5b;box-shadow:0 0 0 2px #157a5b22}.bfpd-step b{display:block;font-size:13.5px;color:#3a3328}.bfpd-step i{display:block;font-style:normal;font-size:11.5px;color:#7a7364;margin-top:1px}.bfpd-dot{width:26px;height:26px;border-radius:50%;background:#ebe6d6;color:#5c5546;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}.bfpd-step.d .bfpd-dot{background:#9bcdb4;color:#0f5a41}.bfpd-step.c .bfpd-dot{background:#157a5b;color:#fff}' +
+    '.bfpd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.bfpd-grid label{font-size:12px;font-weight:700;color:var(--g600)}.bfpd-grid input,.bfpd-grid select{display:block;width:100%;box-sizing:border-box;margin-top:5px;border:1px solid var(--g200);border-radius:9px;padding:9px 11px;font-size:13px;font-family:var(--font);background:#fff}.bfpd-grid input:disabled,.bfpd-grid select:disabled{background:#faf7ef;color:#5c5546}.bfpd-v{margin-top:5px;font-size:14px;font-weight:600;color:#3a3328}.bfpd-v span{display:block;font-size:12px;font-weight:400;color:#7a7364}' +
+    '.bfpd-q{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #f1ede2;font-size:13.5px}.bfpd-yn{display:inline-flex;border:1px solid #d8d2c2;border-radius:9px;overflow:hidden;flex:none}.bfpd-yn button{border:0;background:#fff;padding:6px 16px;font-size:13px;cursor:pointer;font-family:var(--font)}.bfpd-yn button.on{background:#157a5b;color:#fff}.bfpd-miss{border:1px solid #d9534f!important;background:#fffafa}' +
+    '.bfpd-sig{display:flex;gap:30px;flex-wrap:wrap}.bfpd-sg{margin:6px 0 10px;font-size:13px;color:#b04a2a}.bfpd-sg.ok{color:#157a5b;font-weight:600}.bfpd-dec{display:flex;align-items:center;gap:12px;font-size:13.5px}' +
+    '.bfpd-ck{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid #f1ede2}.bfpd-ck>div{flex:1;min-width:0}.bfpd-ck b{font-size:13.5px;color:#3a3328}.bfpd-ck>div>div{font-size:12.5px;color:#7a7364;margin-top:2px}.bfpd-tick{width:24px;height:24px;border-radius:50%;border:2px solid #d8d2c2;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px}.bfpd-ck.ok .bfpd-tick{background:#157a5b;border-color:#157a5b}';
+  document.head.appendChild(_bfPdSt);
+}
+
 /* ── Resizable columns: Messages list width and every table column ── */
 function bfChW() { var w = 320; try { w = parseInt(localStorage.getItem('bf2_chatw'), 10) || 320; } catch (e) {} return Math.max(240, Math.min(560, w)); }
 function bfRsStart(ev) {
@@ -38454,7 +38666,7 @@ function bfColsInit() {
 try {
   var _bfChCss = document.createElement('style'); _bfChCss.id = 'bf-v2-chat';
   _bfChCss.textContent = '.bfm-rs{width:6px;margin-left:-3px;flex:none;cursor:col-resize;position:relative;z-index:2}.bfm-rs:hover,.bfm-rs:active{background:#157a5b33}.bf-rz{position:absolute;top:0;right:-3px;bottom:0;width:8px;cursor:col-resize;z-index:3}.bf-rz:hover,.bf-rz:active{background:#157a5b44}.bfx-tbl th{overflow:visible}#main-content:has(.bfm-full){padding:0!important;overflow:hidden!important}#bf-root:has(.bfm-full){padding:0!important;max-width:none!important}.bfm-full{margin:0;height:calc(100vh - 60px);min-height:420px;border-radius:0;border:0;background:#fff}.bfm-lh{display:flex;align-items:center;justify-content:space-between;padding:18px 16px 6px}.bfm-lh h2{margin:0;font-size:19px;color:#0f172a}.bfm-plus{width:32px;height:32px;border:0;border-radius:8px;background:#157a5b;color:#fff;font-size:22px;line-height:1;cursor:pointer}.bfm{display:flex;padding:0!important;overflow:hidden!important}.bfm-l{width:320px;flex:none;border-right:1px solid #e7e1d0;display:flex;flex-direction:column;min-width:0}.bfm-search{padding:12px}.bfm-search input{width:100%;box-sizing:border-box;border:1px solid #d8d2c2;border-radius:9px;padding:8px 12px;font-size:13px;font-family:var(--font);background:#faf7ef}.bfm-search input:focus{outline:none;border-color:#157a5b;background:#fff}.bfm-list{overflow:auto;flex:1}' +
-    '.bfm-it{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:0;border-bottom:1px solid #f1ede2;border-left:3px solid transparent;background:none;padding:16px 16px 16px 13px;cursor:pointer;font-family:var(--font)}.bfm-it:hover{background:#faf7ef}.bfm-it.on{background:#f4f1e6;border-left-color:#3a3328}.bfm-it .bf-av,.bfm-it>span:first-child{background:#ebe6d6!important;color:#3a3328!important}.bfm-ib2{flex:1;min-width:0}.bfm-r1,.bfm-r2{display:flex;justify-content:space-between;gap:8px;align-items:center}.bfm-r1 b{font-size:13.5px;font-weight:600;color:#3a3328;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bfm-it.unread .bfm-r1 b,.bfm-it.unread .bfm-r2 span{font-weight:700;color:#3a3328}.bfm-r1 span{font-size:12px;color:#8a8372;flex:none}.bfm-r2{margin-top:5px}.bfm-r2 span{font-size:12.5px;color:#7a7364;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bfm-r2 i{font-style:normal;flex:none;min-width:18px;height:18px;border-radius:9px;background:#157a5b;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px}' +
+    '.bfm-it{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:0;border-bottom:1px solid #f1ede2;border-left:3px solid transparent;background:none;padding:16px 16px 16px 13px;cursor:pointer;font-family:var(--font)}.bfm-it:hover{background:#faf7ef}.bfm-it.on{background:#f4f1e6;border-left-color:#3a3328}.bfm-ib2{flex:1;min-width:0}.bfm-r1,.bfm-r2{display:flex;justify-content:space-between;gap:8px;align-items:center}.bfm-r1 b{font-size:13.5px;font-weight:600;color:#3a3328;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bfm-it.unread .bfm-r1 b,.bfm-it.unread .bfm-r2 span{font-weight:700;color:#3a3328}.bfm-r1 span{font-size:12px;color:#8a8372;flex:none}.bfm-r2{margin-top:5px}.bfm-r2 span{font-size:12.5px;color:#7a7364;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bfm-r2 i{font-style:normal;flex:none;min-width:18px;height:18px;border-radius:9px;background:#157a5b;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px}' +
     '.bfm-main{flex:1;min-width:0;display:flex;flex-direction:column}.bfm-mh{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid #e7e1d0}.bfm-mh b{display:block;font-size:14.5px;color:#3a3328}.bfm-mh span{display:block;font-size:12.5px;color:#5c5546;margin-top:1px}.bfm-msgs{flex:1;overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:8px;background:#f0f4f6}' +
     '.bfm-day{display:flex;justify-content:center;margin:10px 0 4px}.bfm-day span{font-size:11.5px;color:#5c5546;background:#f0ece0;border-radius:999px;padding:3px 10px}.bfm-msg{display:flex;align-items:flex-end;gap:9px;max-width:72%;min-width:0}.bfm-msg>span{flex:none}.bfm-msg.mine{align-self:flex-end}.bfm-b{min-width:0;background:#f0ece0;color:#3a3328;border-radius:14px 14px 14px 4px;padding:9px 13px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}.bfm-msg.mine .bfm-b{background:#157a5b;color:#fff;border-radius:14px 14px 4px 14px}.bfm-empty{margin:auto;color:#5c5546;font-size:13.5px}' +
     '.bfm-comp{display:flex;align-items:center;gap:6px;padding:12px 16px;border-top:1px solid #e7e1d0;background:#fff}.bfm-in{flex:1;min-width:0;border:1px solid #d8d2c2;border-radius:10px;padding:10px 14px;font-size:14px;font-family:var(--font);background:#faf7ef}.bfm-in:focus{outline:none;border-color:#157a5b;background:#fff}.bfm-icon{width:36px;height:36px;border:0;border-radius:9px;background:none;color:#5c5546;cursor:pointer;display:flex;align-items:center;justify-content:center}.bfm-icon:hover{background:#f0ece0;color:#3a3328}.bfm-send{display:inline-flex;align-items:center;gap:6px;margin-left:4px}@media(max-width:900px){.bfm-l{width:220px}.bfm-msg{max-width:90%}}';
