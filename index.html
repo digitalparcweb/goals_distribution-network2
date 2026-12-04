@@ -34432,7 +34432,7 @@ function bfNavBadges() {
 (function() {
   var r0 = bfRender; bfRender = function() { var x = r0.apply(this, arguments); bfNavBadges(); return x; };
   var st = document.createElement ? document.createElement('style') : null; if (!st || !document.head) return;
-  st.textContent = '.sb-item{position:relative}.bfnav-b{position:absolute;top:4px;right:6px;min-width:17px;height:17px;border-radius:9px;background:var(--teal);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px}' +
+  st.textContent = '.sb-item{position:relative}.sb-item:has(.bfnav-b){gap:9px!important;padding-right:8px!important}#bf-nav .sb-item .sb-label{white-space:nowrap}.bfnav-b{position:static;transform:none;margin-left:auto;flex:none;min-width:18px;height:18px;border-radius:9px;line-height:1;background:var(--teal);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;line-height:1}' +
     '.bfb-card.dragging{opacity:.35;transform:rotate(1deg)}.bfb-col.over{outline:2px dashed var(--teal);outline-offset:-4px}.bfb-nx{border:1px solid var(--g200);background:#fff;border-radius:8px;width:24px;height:24px;font-size:15px;line-height:1;cursor:pointer;color:var(--g600);opacity:0;transition:opacity .15s;margin-left:6px}.bfb-card:hover .bfb-nx{opacity:1}.bfb-nx:hover{background:var(--teal);color:#fff;border-color:var(--teal)}.bfb-ft{align-items:center}';
   document.head.appendChild(st);
   var d0 = bfDragStart; bfDragStart = function(e, oid) { d0(e, oid); try { var el = e.target && e.target.closest ? e.target.closest('.bfb-card') : null; if (el) setTimeout(function(){ el.classList.add('dragging'); }, 0); } catch (x) {} };
@@ -35517,7 +35517,7 @@ function bfCrossLine(c) {
 }
 function bfLinesPanel(c) {
   var ls = bfClientLines(c), cross = bfCrossLine(c), act = ls.filter(function(x){ return x.active; }).length;
-  return '<div class="bfx-card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Lines of Business</h3><span style="font-size:12.5px;color:var(--g500)">' + act + ' of ' + ls.length + ' lines held' + (act >= 2 ? ' · multi-line household' : '') + '</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0">' +
+  return '<div class="bfx-card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Lines of Business</h3><span style="font-size:12.5px;color:var(--g500)">' + act + ' of ' + ls.length + ' lines held' + (act >= 2 ? ' · multi-line household' : '') + '</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0">' +
     ls.map(function(x){ return '<div style="border:1px solid ' + (x.active ? 'var(--teal2)' : 'var(--g200)') + ';border-radius:10px;padding:10px 12px;background:' + (x.active ? 'rgba(15,118,110,.05)' : '#fff') + '"><div style="font-size:12.5px;font-weight:700">' + x.label + '</div><div style="font-size:12px;color:' + (x.active ? 'var(--teal2)' : 'var(--g400)') + ';margin-top:3px">' + x.note + '</div></div>'; }).join('') + '</div>' +
     (cross.length ? '<div style="font-size:12px;font-weight:700;color:var(--g600);margin-bottom:4px">Conversations worth having</div>' + cross.map(function(t){ return '<div style="font-size:13px;padding:5px 0;border-top:1px solid var(--g100)">' + bfEsc(t) + '</div>'; }).join('') : '<div class="bfx-note">No other line stands out for this household right now.</div>') + '</div>';
 }
@@ -38412,8 +38412,7 @@ function bfChatPage() {
   var msgs = '', lastDay = '';
   th.m.forEach(function(m) {
     var mine = m.f === me.id, w = bfChWho(m.f), day = bfChDay(m.at);
-    if (day !== lastDay) { msgs += '<div class="bfm-day"><span>' + day + '</span></div>'; lastDay = day; }
-    msgs += '<div class="bfm-msg' + (mine ? ' mine' : '') + '">' + (mine ? '' : bfAv(w.name, 30)) + '<div class="bfm-b">' + bfEsc(m.t) + '</div></div>';
+    msgs += '<div class="bfm-msg' + (mine ? ' mine' : '') + '">' + (mine ? '' : bfAv(w.name, 34)) + '<div class="bfm-bw"><div class="bfm-b">' + bfEsc(m.t) + '</div><small>' + day + '</small></div>' + (mine ? bfAv(w.name, 34) : '') + '</div>';
   });
   if (!th.m.length) msgs = '<div class="bfm-empty">No messages yet. Say hello to ' + bfEsc(who.name) + '.</div>';
   if (typeof setTimeout === 'function') setTimeout(function(){ var el = bfEl('bf-chat-msgs'); if (el) el.scrollTop = el.scrollHeight; try { bfChSave(); bfRefreshNavBadges(); } catch (e) {} }, 0);
@@ -38421,7 +38420,7 @@ function bfChatPage() {
   var role = bfEsc(who.sub || '') + (who.id === 'hq' ? '' : (who.id.indexOf('m:') === 0 && t !== 'bws' ? ' · ' + bfEsc(bfAgency(who.id.slice(2)).name) : ''));
   return '<div class="bfm bfm-full"><div class="bfm-l" id="bfm-l" style="width:' + bfChW() + 'px"><div class="bfm-lh"><h2>Messages</h2><button type="button" class="bfm-plus" aria-label="New message" onclick="bfChNew()">+</button></div><div class="bfm-search"><input type="search" placeholder="Search people" aria-label="Search people" oninput="bfChFilter(this.value)"></div><div class="bfm-list" id="bf-chat-list">' + list + '</div></div><div class="bfm-rs" title="Drag to resize" onmousedown="bfRsStart(event)"></div>' +
     '<div class="bfm-main"><div class="bfm-mh">' + bfAv(who.name, 36) + '<div><b>' + bfEsc(who.name) + '</b><span>' + role + '</span></div></div><div class="bfm-msgs" id="bf-chat-msgs">' + msgs + '</div>' +
-    '<div class="bfm-comp"><input id="bf-chat-in" class="bfm-in" placeholder="Write a message" aria-label="Message" onkeydown="if(event.key===\'Enter\'){bfChSend();}"><button type="button" class="bfm-icon" aria-label="Emoji" onclick="bfChEmoji()">' + BF_CH_IC.smile + '</button><button type="button" class="bfm-icon" aria-label="Attach a file" onclick="bfChSoon(\'Attaching files\')">' + BF_CH_IC.clip + '</button><button type="button" class="bfm-icon" aria-label="Voice message" onclick="bfChSoon(\'Voice messages\')">' + BF_CH_IC.mic + '</button><button type="button" class="bfx-btn pri bfm-send" onclick="bfChSend()">' + BF_CH_IC.send + 'Send</button></div></div></div>';
+    '<div class="bfm-comp"><button type="button" class="bfm-icon" aria-label="Emoji" onclick="bfChEmoji()">' + BF_CH_IC.smile + '</button><input id="bf-chat-in" class="bfm-in" placeholder="Write a message" aria-label="Message" onkeydown="if(event.key===\'Enter\'){bfChSend();}"><button type="button" class="bfm-icon" aria-label="Attach a file" onclick="bfChSoon(\'Attaching files\')">' + BF_CH_IC.clip + '</button><button type="button" class="bfm-icon" aria-label="Voice message" onclick="bfChSoon(\'Voice messages\')">' + BF_CH_IC.mic + '</button><button type="button" class="bfx-btn pri bfm-send" onclick="bfChSend()">' + BF_CH_IC.send + 'Send</button></div></div></div>';
 }
 function bfRefreshNavBadges() { var n = bfEl('bf-nav'); if (n) bfRenderNav(); }
 ['agent', 'agency', 'bws'].forEach(function(t) { BF_PAGES[t + ':chat'] = bfChatPage; });
@@ -38441,22 +38440,26 @@ function bfTeamNames() {
   return (_bfTeamNames = m);
 }
 function bfNameHash(n) { var h = 0, i; n = String(n); for (i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return h; }
-var BF_PH_MEN = [1, 10, 13, 14, 21, 24, 61, 64, 85, 88, 97];
-var BF_PH_WOMEN = [0, 4, 14, 19, 23, 26, 43, 49];
+var BF_PH_MEN = [13, 24, 14, 10, 18, 21, 23, 33, 46, 49, 41, 36, 43, 61, 62, 64, 74, 75, 79, 80, 83, 85, 88, 96, 97, 73, 52, 60, 51, 1, 8, 22, 31, 32, 45, 66, 89, 94, 98, 82, 71, 87, 70, 30, 48, 20, 19, 29];
+var BF_PH_WOMEN = [3, 14, 23, 44, 64, 43, 0, 65, 58, 53, 86, 52, 63];
 var _bfPhMap = null;
-function bfPhotoUrl(name) {
-  if (!_bfPhMap) {
-    _bfPhMap = {}; var m = 0, w = 0, names = Object.keys(bfTeamNames());
-    names.forEach(function(n) {
-      var f = BF_FEM.indexOf(n.split(' ')[0].toLowerCase()) > -1;
-      _bfPhMap[n] = f ? 'women/' + BF_PH_WOMEN[w++ % BF_PH_WOMEN.length] : 'men/' + BF_PH_MEN[m++ % BF_PH_MEN.length];
-    });
-  }
-  return 'https://randomuser.me/api/portraits/' + (_bfPhMap[name] || 'men/1') + '.jpg';
+function bfPhotoMap() {
+  if (_bfPhMap) return _bfPhMap;
+  _bfPhMap = {}; var m = 0, w = 0, seen = {}, order = [];
+  try { Object.keys(BF_MANAGERS).forEach(function(k){ order.push(BF_MANAGERS[k]); }); BF_AGENTS.forEach(function(a){ order.push(a.name); }); } catch (e) {}
+  order.forEach(function(n) {
+    if (seen[n]) return; seen[n] = 1;
+    var f = BF_FEM.indexOf(n.split(' ')[0].toLowerCase()) > -1;
+    if (f && w < BF_PH_WOMEN.length) _bfPhMap[n] = 'women/' + BF_PH_WOMEN[w++];
+    else if (!f && m < BF_PH_MEN.length) _bfPhMap[n] = 'men/' + BF_PH_MEN[m++];
+  });
+  return _bfPhMap;
 }
+function bfHasPhoto(name) { return !!bfPhotoMap()[name]; }
+function bfPhotoUrl(name) { var p = bfPhotoMap()[name]; return p ? 'https://randomuser.me/api/portraits/' + p + '.jpg' : ''; }
 bfAv = function(name, size) {
   var sz = size || 22, nm = String(name), ini = nm.split(' ').filter(function(w){ return w !== 'and'; }).slice(0, 2).map(function(w){ return w[0]; }).join('').toUpperCase(),
-    pal = BF_AVPAL[bfNameHash(nm) % BF_AVPAL.length], photo = bfTeamNames()[nm] ? '<img src="' + bfPhotoUrl(nm) + '" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%">' : '';
+    pal = BF_AVPAL[bfNameHash(nm) % BF_AVPAL.length], photo = bfHasPhoto(nm) ? '<img src="' + bfPhotoUrl(nm) + '" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%">' : '';
   return '<span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;background:' + pal[0] + ';color:' + pal[1] + ';font-size:' + Math.round(sz * .42) + 'px;font-weight:700;flex-shrink:0;overflow:hidden">' + bfEsc(ini) + photo + '</span>';
 };
 
@@ -38467,7 +38470,7 @@ bfAv = function(name, size) {
     var h = s0.apply(this, arguments), ph = bfEl('topbar-photo');
     try {
       var P = bfPersona();
-      if (ph && ph.setAttribute && bfTeamNames()[P.name]) {
+      if (ph && ph.setAttribute && bfHasPhoto(P.name)) {
         var fb = ph.getAttribute('src');
         ph.onerror = function() { ph.onerror = null; ph.setAttribute('src', fb); };
         ph.style.objectFit = 'cover';
@@ -38742,6 +38745,33 @@ function bfIbAgencyRows() {
   };
 })();
 
+/* Messages: warm background, softer bubbles and a centered reading column. */
+(function() {
+  if (typeof document === 'undefined' || !document.head || document.getElementById('bf-chat2-css')) return;
+  var st = document.createElement('style'); st.id = 'bf-chat2-css';
+  st.textContent =
+    '.bfm .bfm-msgs{background:#f5f1e8;padding:20px 24px;gap:14px}' +
+    '.bfm .bfm-msg{max-width:72%;gap:10px;align-items:flex-end}.bfm .bfm-msg.mine{flex-direction:row}' +
+    '.bfm .bfm-bw{min-width:0;display:flex;flex-direction:column;gap:4px}.bfm .bfm-msg.mine .bfm-bw{align-items:flex-end}' +
+    '.bfm .bfm-bw small{font-size:11.5px;color:#7a705c}' +
+    '.bfm .bfm-b{background:#fff;border:1px solid #ebe5d6;box-shadow:0 1px 2px rgba(60,50,30,.06);border-radius:14px;padding:11px 15px;font-size:14.5px;line-height:1.5;color:#2e2819}' +
+    '.bfm .bfm-msg.mine .bfm-b{background:#157a5b;border:0;box-shadow:0 1px 3px rgba(21,122,91,.25);border-radius:14px;color:#fff}' +
+    '.bfm .bfm-comp{padding:12px 20px;gap:10px;background:#fff;border-top:1px solid #ebe5d6}.bfm .bfm-mh{background:#fff}';
+    document.head.appendChild(st);
+})();
+
+/* ── Team chat fit: size the box to the space under the tabs ── */
+function bfFitTeam() {
+  if (typeof document === 'undefined') return;
+  var el = document.querySelector('.bf-ib-team .bfm-card'); if (!el) return;
+  var top = el.getBoundingClientRect().top, h = window.innerHeight - top - 24;
+  el.style.height = Math.max(h, 360) + 'px'; el.style.minHeight = '0';
+}
+(function() {
+  var r = bfRender;
+  bfRender = function() { var o = r.apply(this, arguments); setTimeout(bfFitTeam, 0); return o; };
+  if (typeof window !== 'undefined') window.addEventListener('resize', bfFitTeam);
+})();
 /* ── Policy Desk: Application, Underwriting, Approved, Issued. An issued case becomes an in-force policy. ── */
 var BF_PD_REQS = {
   'Life': ['Paramedical exam', 'Attending physician statement', 'Prescription history', 'MIB check', 'Lab work (blood and urine)', 'Financial justification'],
