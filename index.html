@@ -38722,6 +38722,26 @@ function bfIbAgencyRows() {
   bfNavCounts = function() { var n = n0.apply(this, arguments); try { if (_bfv.tier !== 'agent' && typeof bfChUnread === 'function') n.inbox = (n.inbox || 0) + bfChUnread(); } catch (e) {} return n; };
 })();
 
+/* Filters button sits on the search row, in the right corner (Households and Agency Book). */
+(function() {
+  var r0 = bfRender;
+  bfRender = function() {
+    var x = r0.apply(this, arguments);
+    try {
+      if (typeof document !== 'undefined' && document.querySelectorAll) {
+        var bars = document.querySelectorAll('#bf-root .bffl');
+        for (var i = 0; i < bars.length; i++) {
+          var bar = bars[i], row = bar.previousElementSibling;
+          if (!row || !/bfx-filters|bfag-bar/.test(row.className || '')) continue;
+          var btn = bar.querySelector('.bffl-btn'); if (!btn) continue;
+          btn.style.marginLeft = 'auto'; row.appendChild(btn); row.style.flexWrap = 'wrap';
+        }
+      }
+    } catch (e) {}
+    return x;
+  };
+})();
+
 /* ── Policy Desk: Application, Underwriting, Approved, Issued. An issued case becomes an in-force policy. ── */
 var BF_PD_REQS = {
   'Life': ['Paramedical exam', 'Attending physician statement', 'Prescription history', 'MIB check', 'Lab work (blood and urine)', 'Financial justification'],
