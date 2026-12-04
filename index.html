@@ -34425,7 +34425,7 @@ function bfNavBadges() {
     for (var i = 0; i < items.length; i++) {
       var m = /bfGo\('([a-z]+)'\)/.exec(items[i].getAttribute('onclick') || ''); if (!m) continue;
       var old = items[i].querySelector('.bfnav-b'); if (old) old.parentNode.removeChild(old);
-      if (n[m[1]] > 0) { var b = document.createElement('span'); b.className = 'bfnav-b'; b.textContent = n[m[1]]; items[i].appendChild(b); }
+      if (n[m[1]] > 0 && !items[i].querySelector('.bf-cnt')) { var b = document.createElement('span'); b.className = 'bfnav-b'; b.textContent = n[m[1]]; items[i].appendChild(b); }
     }
   } catch (e) {}
 }
@@ -35267,7 +35267,7 @@ function bfSubRows(list, mode) {
     if (mode === 'agency') btn = s.status === 'Pending' ? '<button class="bfx-btn pri" ' + bfOc('bfSubSetStatus', s.id, 'Active') + '>Approve</button> <button class="bfx-btn" ' + bfOc('bfSubDeclineAsk', s.id) + '>Decline</button>' : (s.status === 'Active' ? '<button class="bfx-btn" ' + bfOc('bfSubSetStatus', s.id, 'Inactive') + '>Deactivate</button>' : '<button class="bfx-btn" ' + bfOc('bfSubSetStatus', s.id, 'Active') + '>Reactivate</button>');
     return '<tr><td><div style="display:flex;gap:10px;align-items:center">' + bfAv(s.name, 28) + '<div><b>' + bfEsc(s.name) + '</b><div class="bfo-sub">' + bfSubRole(s) + '</div></div></div></td>' + (t !== 'agent' ? '<td>' + bfEsc(bfAgent(s.agent).name) + (t === 'bws' ? '<div class="bfo-sub">' + bfEsc(bfAgency(s.agency).name) + '</div>' : '') + '</td>' : '') + '<td style="font-size:12.5px">' + bfSubLic(s) + '</td><td>' + st.hh + '</td><td>' + st.open + '</td><td>' + bfMoneyK(st.placed) + '</td><td>' + s.split + '%<div class="bfo-sub">' + bfMoney(Math.round(st.pay)) + ' this year</div></td><td>' + bfSubStatusChip(s) + '</td>' + (mode === 'ro' ? '' : '<td style="white-space:nowrap">' + btn + '</td>') + '</tr>';
   }).join('');
-  return '<div style="overflow-x:auto"><table class="bfx-tbl"><thead>' + head + '</thead><tbody>' + (body || '<tr><td colspan="9"><div class="bfx-note">No sub-advisors yet.</div></td></tr>') + '</tbody></table></div>';
+  return '<div class="bfsub-w"><table class="bfx-tbl"><thead>' + head + '</thead><tbody>' + (body || '<tr><td colspan="9"><div class="bfx-note">No sub-advisors yet.</div></td></tr>') + '</tbody></table></div>';
 }
 function bfSubKpis(list) {
   var act = list.filter(function(s){ return s.status === 'Active'; }), st = list.map(bfSubStats), t = _bfv.tier;
@@ -37887,7 +37887,7 @@ function bfDashFull() { _bfv.f.dFull = _bfv.f.dFull === '1' ? '0' : '1'; bfRende
 (function() {
   if (!document.createElement || !document.head) return;
   var st = document.createElement('style'); st.id = 'bf-v2-css';
-  st.textContent = 'body.bf-theme{--sb:216px}' +
+  st.textContent = 'body.bf-theme{--sb:236px}' +
     'body.bf-theme .sb-logo{padding:14px 12px 12px!important}' +
     '#bf-nav{padding:8px 10px 18px}' +
     '#bf-nav .sb-item{flex-direction:row;justify-content:flex-start;gap:11px;padding:0 12px;height:36px;margin:1px 0;width:100%;border-radius:9px;text-align:left}' +
@@ -38760,6 +38760,12 @@ function bfIbAgencyRows() {
     document.head.appendChild(st);
 })();
 
+/* ── Sub-advisor tables: fit the card, no horizontal scroll ── */
+if (typeof document !== 'undefined' && document.head && !document.getElementById('bf-subw-css')) {
+  var bfSubSt = document.createElement('style'); bfSubSt.id = 'bf-subw-css';
+  bfSubSt.textContent = '.bfx-tbl th:last-child .bf-rz{right:0}.bfx-card:has(.bfsub-w){overflow-x:visible}.bfsub-w{overflow:visible}.bfsub-w .bfx-tbl th,.bfsub-w .bfx-tbl td,div[style*="overflow-x:auto"]>.bfx-tbl th,div[style*="overflow-x:auto"]>.bfx-tbl td{padding-left:6px;padding-right:6px}.bfsub-w .bfx-tbl th:first-child,.bfsub-w .bfx-tbl td:first-child,div[style*="overflow-x:auto"]>.bfx-tbl th:first-child,div[style*="overflow-x:auto"]>.bfx-tbl td:first-child{padding-left:0}.bfsub-w .bfx-tbl td .bfx-btn{padding-left:12px;padding-right:12px}';
+  document.head.appendChild(bfSubSt);
+}
 /* ── Team chat fit: size the box to the space under the tabs ── */
 function bfFitTeam() {
   if (typeof document === 'undefined') return;
